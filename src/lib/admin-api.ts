@@ -1415,3 +1415,21 @@ export async function getActiveUsers(
     onUnauthorized,
   });
 }
+
+export type CartSummary = {
+  totalUnits: number;
+  cartItems: number;
+  uniqueProducts: number;
+  customersWithCart: number;
+  measuredAt: string;
+};
+
+export async function getCartSummary(
+  token: string,
+  onUnauthorized?: () => void
+): Promise<CartSummary> {
+  return adminFetch<CartSummary>("/api/admin/cart/summary", {
+    token,
+    onUnauthorized,
+  });
+}
