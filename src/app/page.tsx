@@ -8,6 +8,8 @@ import { useAdminAuth } from "@/components/AdminAuthProvider";
 import {
   Announcement,
   CartSummary,
+  BestSellersSummary,
+  getBestSellersSummary,
   Category,
   listAnnouncements,
   getCartSummary,
@@ -38,6 +40,7 @@ export default function HomePage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [cartSummary, setCartSummary] = useState<CartSummary | null>(null);
+  const [bestSellers, setBestSellers] = useState<BestSellersSummary | null>(null);
   const [error, setError] = useState("");
 
   const loadOverview = useCallback(async () => {
@@ -91,6 +94,21 @@ export default function HomePage() {
   }, [refreshCartSummary]);
 
   useEffect(() => subscribeRealtime(["products", "store_categories", "announcements", "orders", "supportMessages"], () => void loadOverview()), [loadOverview]);
+
+
+  const refreshBestSellers = useCallback(async () => {
+    if (!token) return;
+    try {
+      setBestSellers(await getBestSellersSummary(token, handleUnauthorized));
+    } catch {
+      setBestSellers(null);
+    }
+  }, [token, handleUnauthorized]);
+
+  useEffect(() => {
+    void refreshBestSellers();
+    return subscribeRealtime(["orders"], () => void refreshBestSellers());
+  }, [refreshBestSellers]);
 
   const publishedProducts = products.filter((p) => p.isActive).length;
   const activeCategories = categories.filter((c) => c.isActive).length;
@@ -158,6 +176,44 @@ export default function HomePage() {
           <span className="kpi-value tabular">{loading ? "—" : threads.length}</span>
           <span className="kpi-sub">Mensajes de clientes</span>
         </Link>
+      </section>
+
+
+      <section className="panel" aria-label="Productos más vendidos">
+        <div className="panel-header">
+          <h2>Productos más vendidos</h2>
+          <span className="panel-meta">Histórico</span>
+        </div>
+        {!bestSellers ? (
+          <p className="muted">No se pudo cargar el resumen de ventas.</p>
+        ) : bestSellers.topProducts.length === 0 ? (
+          <div className="empty-state">
+            <p className="muted">Todavía no hay ventas válidas registradas.</p>
+          </div>
+        ) : (
+          <>
+            <div className="kpi-sub tabular" style={{ marginBottom: 14 }}>
+              {bestSellers.unitsSold.toLocaleString("es-DO")} unidades vendidas · {bestSellers.ordersCount.toLocaleString("es-DO")} pedidos válidos · {formatCurrencyDOP(bestSellers.productValue)} en productos
+            </div>
+            <div className="data-list">
+              {bestSellers.topProducts.map((product, index) => (
+                <div className="data-row" key={product.productId || product.name}>
+                  <div className="row-info">
+                    <h3 className="row-title">{index + 1}. {product.name}</h3>
+                    <div className="row-meta">
+                      <span>{product.unitsSold.toLocaleString("es-DO")} unidades</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{product.ordersCount.toLocaleString("es-DO")} pedidos</span>
+                    </div>
+                  </div>
+                  <span className="tabular" style={{ fontWeight: 600 }}>
+                    {formatCurrencyDOP(product.productValue)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </section>
 
       <section className="overview-split">
