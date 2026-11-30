@@ -44,6 +44,11 @@ export default function HomePage() {
   const [bestSellersLimit, setBestSellersLimit] = useState("5");
   const [bestSellersStartDate, setBestSellersStartDate] = useState("");
   const [bestSellersEndDate, setBestSellersEndDate] = useState("");
+  const [appliedBestSellersFilters, setAppliedBestSellersFilters] = useState({
+    limit: "5",
+    startDate: "",
+    endDate: "",
+  });
   const [bestSellersLoading, setBestSellersLoading] = useState(false);
   const [bestSellersError, setBestSellersError] = useState("");
   const [error, setError] = useState("");
@@ -109,9 +114,9 @@ export default function HomePage() {
       setBestSellers(await getBestSellersSummary(
         token,
         {
-          limit: Number(bestSellersLimit),
-          startDate: bestSellersStartDate || undefined,
-          endDate: bestSellersEndDate || undefined,
+          limit: Number(appliedBestSellersFilters.limit),
+          startDate: appliedBestSellersFilters.startDate || undefined,
+          endDate: appliedBestSellersFilters.endDate || undefined,
         },
         handleUnauthorized
       ));
@@ -120,7 +125,7 @@ export default function HomePage() {
     } finally {
       setBestSellersLoading(false);
     }
-  }, [token, handleUnauthorized, bestSellersLimit, bestSellersStartDate, bestSellersEndDate]);
+  }, [token, handleUnauthorized, appliedBestSellersFilters]);
 
   useEffect(() => {
     void refreshBestSellers();
@@ -207,13 +212,12 @@ export default function HomePage() {
         </div>
 
         <div className="filters-row" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end", marginBottom: 18 }}>
-          <label style={{ display: "grid", gap: 6 }}>
-            <span className="kpi-label">Cantidad de productos</span>
+          <label className="field" style={{ minWidth: 150 }}>
+            <span>Cantidad de productos</span>
             <select
               value={bestSellersLimit}
               onChange={(event) => setBestSellersLimit(event.target.value)}
-              className="input"
-              style={{ minWidth: 150 }}
+              
             >
               <option value="5">Top 5</option>
               <option value="10">Top 10</option>
@@ -222,29 +226,31 @@ export default function HomePage() {
               <option value="100">Top 100</option>
             </select>
           </label>
-          <label style={{ display: "grid", gap: 6 }}>
-            <span className="kpi-label">Desde</span>
+          <label className="field">
+            <span>Desde</span>
             <input
               type="date"
               value={bestSellersStartDate}
               onChange={(event) => setBestSellersStartDate(event.target.value)}
-              className="input"
             />
           </label>
-          <label style={{ display: "grid", gap: 6 }}>
-            <span className="kpi-label">Hasta</span>
+          <label className="field">
+            <span>Hasta</span>
             <input
               type="date"
               value={bestSellersEndDate}
               min={bestSellersStartDate || undefined}
               onChange={(event) => setBestSellersEndDate(event.target.value)}
-              className="input"
             />
           </label>
           <button
             type="button"
             className="button-primary"
-            onClick={() => void refreshBestSellers()}
+            onClick={() => setAppliedBestSellersFilters({
+              limit: bestSellersLimit,
+              startDate: bestSellersStartDate,
+              endDate: bestSellersEndDate,
+            })}
             disabled={bestSellersLoading || Boolean(bestSellersStartDate && bestSellersEndDate && bestSellersStartDate > bestSellersEndDate)}
           >
             {bestSellersLoading ? "Consultando..." : "Aplicar filtros"}
@@ -256,6 +262,7 @@ export default function HomePage() {
               setBestSellersLimit("5");
               setBestSellersStartDate("");
               setBestSellersEndDate("");
+              setAppliedBestSellersFilters({ limit: "5", startDate: "", endDate: "" });
             }}
             disabled={bestSellersLoading}
           >
