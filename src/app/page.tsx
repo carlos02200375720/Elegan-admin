@@ -41,6 +41,11 @@ export default function HomePage() {
   const [threads, setThreads] = useState<MessageThread[]>([]);
   const [cartSummary, setCartSummary] = useState<CartSummary | null>(null);
   const [bestSellers, setBestSellers] = useState<BestSellersSummary | null>(null);
+  const [bestSellersLimit, setBestSellersLimit] = useState("5");
+  const [bestSellersStartDate, setBestSellersStartDate] = useState("");
+  const [bestSellersEndDate, setBestSellersEndDate] = useState("");
+  const [bestSellersLoading, setBestSellersLoading] = useState(false);
+  const [bestSellersError, setBestSellersError] = useState("");
   const [error, setError] = useState("");
 
   const loadOverview = useCallback(async () => {
@@ -98,12 +103,24 @@ export default function HomePage() {
 
   const refreshBestSellers = useCallback(async () => {
     if (!token) return;
+    setBestSellersLoading(true);
+    setBestSellersError("");
     try {
-      setBestSellers(await getBestSellersSummary(token, handleUnauthorized));
-    } catch {
-      setBestSellers(null);
+      setBestSellers(await getBestSellersSummary(
+        token,
+        {
+          limit: Number(bestSellersLimit),
+          startDate: bestSellersStartDate || undefined,
+          endDate: bestSellersEndDate || undefined,
+        },
+        handleUnauthorized
+      ));
+    } catch (err) {
+      setBestSellersError(err instanceof Error ? err.message : "No se pudo cargar el ranking.");
+    } finally {
+      setBestSellersLoading(false);
     }
-  }, [token, handleUnauthorized]);
+  }, [token, handleUnauthorized, bestSellersLimit, bestSellersStartDate, bestSellersEndDate]);
 
   useEffect(() => {
     void refreshBestSellers();
@@ -182,13 +199,78 @@ export default function HomePage() {
       <section className="panel" aria-label="Productos más vendidos">
         <div className="panel-header">
           <h2>Productos más vendidos</h2>
-          <span className="panel-meta">Histórico</span>
+          <span className="panel-meta">
+            {bestSellersStartDate || bestSellersEndDate
+              ? `${bestSellersStartDate || "Desde el inicio"} — ${bestSellersEndDate || "Hasta hoy"}`
+              : "Histórico"}
+          </span>
         </div>
-        {!bestSellers ? (
+
+        <div className="filters-row" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end", marginBottom: 18 }}>
+          <label style={{ display: "grid", gap: 6 }}>
+            <span className="kpi-label">Cantidad de productos</span>
+            <select
+              value={bestSellersLimit}
+              onChange={(event) => setBestSellersLimit(event.target.value)}
+              className="input"
+              style={{ minWidth: 150 }}
+            >
+              <option value="5">Top 5</option>
+              <option value="10">Top 10</option>
+              <option value="20">Top 20</option>
+              <option value="50">Top 50</option>
+              <option value="100">Top 100</option>
+            </select>
+          </label>
+          <label style={{ display: "grid", gap: 6 }}>
+            <span className="kpi-label">Desde</span>
+            <input
+              type="date"
+              value={bestSellersStartDate}
+              onChange={(event) => setBestSellersStartDate(event.target.value)}
+              className="input"
+            />
+          </label>
+          <label style={{ display: "grid", gap: 6 }}>
+            <span className="kpi-label">Hasta</span>
+            <input
+              type="date"
+              value={bestSellersEndDate}
+              min={bestSellersStartDate || undefined}
+              onChange={(event) => setBestSellersEndDate(event.target.value)}
+              className="input"
+            />
+          </label>
+          <button
+            type="button"
+            className="button-primary"
+            onClick={() => void refreshBestSellers()}
+            disabled={bestSellersLoading || Boolean(bestSellersStartDate && bestSellersEndDate && bestSellersStartDate > bestSellersEndDate)}
+          >
+            {bestSellersLoading ? "Consultando..." : "Aplicar filtros"}
+          </button>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => {
+              setBestSellersLimit("5");
+              setBestSellersStartDate("");
+              setBestSellersEndDate("");
+            }}
+            disabled={bestSellersLoading}
+          >
+            Limpiar
+          </button>
+        </div>
+
+        {bestSellersError && <p className="message error" role="alert">{bestSellersError}</p>}
+        {bestSellersLoading && !bestSellers ? (
+          <p className="muted">Cargando ranking...</p>
+        ) : !bestSellers ? (
           <p className="muted">No se pudo cargar el resumen de ventas.</p>
         ) : bestSellers.topProducts.length === 0 ? (
           <div className="empty-state">
-            <p className="muted">Todavía no hay ventas válidas registradas.</p>
+            <p className="muted">No hay ventas válidas en el período seleccionado.</p>
           </div>
         ) : (
           <>
