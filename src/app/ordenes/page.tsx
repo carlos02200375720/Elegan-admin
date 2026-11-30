@@ -35,6 +35,22 @@ function getStatusInfo(status: string) {
   );
 }
 
+function getAvailableOrderStatuses(order: Order): OrderStatus[] {
+  const allowed: Record<string, OrderStatus[]> = {
+    pendiente_confirmacion: ["confirmado", "cancelado"],
+    confirmado: ["en_proceso", "cancelado"],
+    en_proceso: ["enviado", "cancelado"],
+    enviado: ["entregado"],
+  };
+  if (
+    order.paymentMethod === "bank_transfer" &&
+    order.paymentStatus !== "verified"
+  ) {
+    return [];
+  }
+  return allowed[order.status] ?? [];
+}
+
 function formatDop(raw?: string | number | null, formatted?: string): string {
   const source = raw !== undefined && raw !== null && raw !== "" ? raw : formatted;
   if (source === undefined || source === null || source === "") return "—";
@@ -421,11 +437,14 @@ export default function OrdenesPage() {
                                 Cambiar estado...
                               </option>
                             )}
-                            {ORDER_STATUSES.map((st) => (
-                              <option key={st.value} value={st.value}>
-                                {st.label}
-                              </option>
-                            ))}
+                            {getAvailableOrderStatuses(order).map((status) => {
+                              const st = ORDER_STATUSES.find((item) => item.value === status)!;
+                              return (
+                                <option key={st.value} value={st.value}>
+                                  {st.label}
+                                </option>
+                              );
+                            })}
                           </select>
                           <button
                             type="button"
@@ -761,11 +780,14 @@ export default function OrdenesPage() {
                     Estado actual: {selectedOrder.status}
                   </option>
                 )}
-                {ORDER_STATUSES.map((st) => (
-                  <option key={st.value} value={st.value}>
-                    {st.label}
-                  </option>
-                ))}
+                {getAvailableOrderStatuses(selectedOrder).map((status) => {
+                  const st = ORDER_STATUSES.find((item) => item.value === status)!;
+                  return (
+                    <option key={st.value} value={st.value}>
+                      {st.label}
+                    </option>
+                  );
+                })}
               </select>
             </label>
 
