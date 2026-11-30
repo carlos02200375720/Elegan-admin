@@ -51,7 +51,6 @@ export default function HomePage() {
         listAnnouncements(token, handleUnauthorized),
         listOrders(token, handleUnauthorized),
         listMessages(token, undefined, handleUnauthorized),
-        getCartSummary(token, handleUnauthorized),
       ]);
 
       if (results[0].status === "fulfilled") setProducts(results[0].value);
@@ -59,7 +58,6 @@ export default function HomePage() {
       if (results[2].status === "fulfilled") setAnnouncements(results[2].value);
       if (results[3].status === "fulfilled") setOrders(results[3].value);
       if (results[4].status === "fulfilled") setThreads(results[4].value);
-      if (results[5].status === "fulfilled") setCartSummary(results[5].value);
 
       const firstError = results.find((r) => r.status === "rejected");
       if (firstError && firstError.status === "rejected") {
@@ -78,7 +76,21 @@ export default function HomePage() {
     void loadOverview();
   }, [loadOverview]);
 
-  useEffect(() => subscribeRealtime(["products", "store_categories", "announcements", "orders", "supportMessages", "cart"], () => void loadOverview()), [loadOverview]);
+  const refreshCartSummary = useCallback(async () => {
+    if (!token) return;
+    try {
+      setCartSummary(await getCartSummary(token, handleUnauthorized));
+    } catch {
+      setCartSummary(null);
+    }
+  }, [token, handleUnauthorized]);
+
+  useEffect(() => {
+    void refreshCartSummary();
+    return subscribeRealtime(["cart"], () => void refreshCartSummary());
+  }, [refreshCartSummary]);
+
+  useEffect(() => subscribeRealtime(["products", "store_categories", "announcements", "orders", "supportMessages"], () => void loadOverview()), [loadOverview]);
 
   const publishedProducts = products.filter((p) => p.isActive).length;
   const activeCategories = categories.filter((c) => c.isActive).length;
