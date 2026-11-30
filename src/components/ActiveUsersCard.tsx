@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, Users } from "lucide-react";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { ActiveUsersSnapshot, getActiveUsers } from "@/lib/admin-api";
+import { subscribeRealtime } from "@/lib/realtime-events";
 
 export function ActiveUsersCard() {
   const { token, handleUnauthorized } = useAdminAuth();
@@ -27,10 +28,16 @@ export function ActiveUsersCard() {
 
   useEffect(() => {
     void refresh();
+    const unsubscribe = subscribeRealtime(["user_presence"], () => {
+      if (document.visibilityState === "visible") void refresh();
+    });
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, 5000);
-    return () => window.clearInterval(timer);
+    }, 15000);
+    return () => {
+      unsubscribe();
+      window.clearInterval(timer);
+    };
   }, [refresh]);
 
   const measuredAt = snapshot?.measuredAt
@@ -72,7 +79,7 @@ export function ActiveUsersCard() {
         </div>
       </div>
       <p className="info-note">
-        Consulta automática cada 5 segundos. Última lectura: {measuredAt}.
+        Actualización por eventos WebSocket, con consulta de respaldo cada 15 segundos. Última lectura: {measuredAt}.
       </p>
       {error && <p className="message error" role="alert">{error}</p>}
     </section>
