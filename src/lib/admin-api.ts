@@ -1435,9 +1435,15 @@ export type BestSellersSummary = {
 
 export async function getBestSellersSummary(
   token: string,
+  options: { limit?: number; startDate?: string; endDate?: string } = {},
   onUnauthorized?: () => void
 ): Promise<BestSellersSummary> {
-  return adminFetch<BestSellersSummary>("/api/admin/orders/best-sellers?limit=5", {
+  const params = new URLSearchParams({
+    limit: String(Math.min(100, Math.max(1, options.limit ?? 5))),
+  });
+  if (options.startDate) params.set("startDate", options.startDate);
+  if (options.endDate) params.set("endDate", options.endDate);
+  return adminFetch<BestSellersSummary>(`/api/admin/orders/best-sellers?${params.toString()}`, {
     token,
     onUnauthorized,
   });
