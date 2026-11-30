@@ -7,8 +7,10 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import {
   Announcement,
+  CartSummary,
   Category,
   listAnnouncements,
+  getCartSummary,
   listCategories,
   listMessages,
   listOrders,
@@ -35,6 +37,7 @@ export default function HomePage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [threads, setThreads] = useState<MessageThread[]>([]);
+  const [cartSummary, setCartSummary] = useState<CartSummary | null>(null);
   const [error, setError] = useState("");
 
   const loadOverview = useCallback(async () => {
@@ -48,6 +51,7 @@ export default function HomePage() {
         listAnnouncements(token, handleUnauthorized),
         listOrders(token, handleUnauthorized),
         listMessages(token, undefined, handleUnauthorized),
+        getCartSummary(token, handleUnauthorized),
       ]);
 
       if (results[0].status === "fulfilled") setProducts(results[0].value);
@@ -55,6 +59,7 @@ export default function HomePage() {
       if (results[2].status === "fulfilled") setAnnouncements(results[2].value);
       if (results[3].status === "fulfilled") setOrders(results[3].value);
       if (results[4].status === "fulfilled") setThreads(results[4].value);
+      if (results[5].status === "fulfilled") setCartSummary(results[5].value);
 
       const firstError = results.find((r) => r.status === "rejected");
       if (firstError && firstError.status === "rejected") {
@@ -73,7 +78,7 @@ export default function HomePage() {
     void loadOverview();
   }, [loadOverview]);
 
-  useEffect(() => subscribeRealtime(["products", "store_categories", "announcements", "orders", "supportMessages"], () => void loadOverview()), [loadOverview]);
+  useEffect(() => subscribeRealtime(["products", "store_categories", "announcements", "orders", "supportMessages", "cart"], () => void loadOverview()), [loadOverview]);
 
   const publishedProducts = products.filter((p) => p.isActive).length;
   const activeCategories = categories.filter((c) => c.isActive).length;
@@ -127,6 +132,15 @@ export default function HomePage() {
           <span className="kpi-value tabular">{loading ? "—" : orders.length}</span>
           <span className="kpi-sub tabular">{openOrders} en curso</span>
         </Link>
+        <div className="kpi-card" aria-label="Productos añadidos a carritos">
+          <span className="kpi-label">Productos en carritos</span>
+          <span className="kpi-value tabular">{cartSummary ? cartSummary.totalUnits.toLocaleString("es-DO") : "—"}</span>
+          <span className="kpi-sub tabular">
+            {cartSummary
+              ? `${cartSummary.uniqueProducts.toLocaleString("es-DO")} productos diferentes · ${cartSummary.customersWithCart.toLocaleString("es-DO")} clientes`
+              : "Unidades en todos los carritos"}
+          </span>
+        </div>
         <Link href="/mensajes" className="kpi-card">
           <span className="kpi-label">Conversaciones</span>
           <span className="kpi-value tabular">{loading ? "—" : threads.length}</span>
