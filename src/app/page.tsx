@@ -205,8 +205,8 @@ export default function HomePage() {
         <div className="panel-header">
           <h2>Productos más vendidos</h2>
           <span className="panel-meta">
-            {bestSellersStartDate || bestSellersEndDate
-              ? `${bestSellersStartDate || "Desde el inicio"} — ${bestSellersEndDate || "Hasta hoy"}`
+            {appliedBestSellersFilters.startDate || appliedBestSellersFilters.endDate
+              ? `${appliedBestSellersFilters.startDate || "Desde el inicio"} — ${appliedBestSellersFilters.endDate || "Hasta hoy"}`
               : "Histórico"}
           </span>
         </div>
