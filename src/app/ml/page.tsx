@@ -19,7 +19,10 @@ type MlStatus = {
 type Diagnostics = {
   measuredAt?: string;
   learningEvents?: { total?: number; lastReceivedAt?: string | null; lastEventType?: string | null; byType?: Record<string, { last7Days?: number; last30Days?: number }> };
-  commercialEvents?: { verifiedPurchasesLast30Days?: number; cancelledPurchasesLast30Days?: number };
+  commercialEvents?: {
+    verifiedPurchasesLast30Days?: number; cancelledPurchasesLast30Days?: number;
+    attributedByModelVersionLast30Days?: Array<{ modelVersion?: string; eventType?: string; attributedPurchases?: number; units?: number }>;
+  };
   recommendationApiToday?: {
     available?: boolean; hasData?: boolean; requests?: number; mlRequests?: number;
     fallbackRequests?: number; errors?: number; interestModelRequests?: number;
@@ -175,7 +178,7 @@ export default function MlDiagnosticsPage() {
           <Metric label="Uso modelo conversión" value={api?.hasData ? number(api.conversionModelRequests) : "Sin datos"} />
           <Metric label="Latencia media" value={api?.hasData && api.requests ? `${((api.latencyMsTotal || 0) / api.requests).toFixed(1)} ms` : "Sin datos"} />
           <Metric label="Latencia máxima" value={api?.hasData && api.latencyMsMax !== undefined ? `${api.latencyMsMax.toFixed(1)} ms` : "Sin datos"} />
-          <Metric label="CTR observado" value={feedbackImpressions ? percent(feedbackClicks / feedbackImpressions) : "Sin datos"} />
+          <Metric label="CTR observado · 7 días" value={feedbackImpressions ? percent(feedbackClicks / feedbackImpressions) : "Sin datos"} />
         </div>
         <p className="info-note">Las inferencias se agregan sin guardar identidades ni resultados por usuario. Las métricas aparecerán cuando la API reciba tráfico después del despliegue.</p>
         <div className="panel-header" style={{ marginTop: 18 }}><h2>Distribución de algoritmos</h2></div>
@@ -207,7 +210,21 @@ export default function MlDiagnosticsPage() {
           <Metric label="Sin características" value={number(conversion?.featurelessExposures)} />
           <Metric label="Compras con metadatos" value={number(audit?.sampledPurchaseCounts?.verifiedWithRecommendationMetadata)} />
         </div>
-        <p className="info-note">Resultado de preparación: <strong>{audit?.trainingReady ? "Listo para evaluación" : audit?.trainingReason || "Pendiente de auditoría"}</strong>. La auditoría no publica ni activa modelos.</p>
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Compras atribuidas por versión · últimos 30 días</h2></div>
+        {!diagnostics?.commercialEvents?.attributedByModelVersionLast30Days?.length ? <p className="muted">Sin compras atribuidas a versiones en este período.</p> : <div className="data-list">
+          {diagnostics.commercialEvents.attributedByModelVersionLast30Days.map((row, index) => <div className="data-row" key={`${row.modelVersion}-${row.eventType}-${index}`}>
+            <div className="row-info"><strong>{row.modelVersion}</strong><span className="row-meta">{row.eventType === "purchase_verified" ? "Compra verificada" : "Compra cancelada"}</span></div>
+            <strong className="tabular">{number(row.attributedPurchases)} · {number(row.units)} unidades</strong>
+          </div>)}
+        </div>}
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>CTR por versión y día · últimos 7 días</h2></div>
+        {!feedback.length ? <p className="muted">Sin impresiones o clics registrados por versión.</p> : <div className="data-list">
+          {feedback.map((row, index) => <div className="data-row" key={`${row.date}-${row.modelVersion}-${index}`}>
+            <div className="row-info"><strong>{row.modelVersion || "Versión desconocida"}</strong><span className="row-meta">{row.date || "Fecha desconocida"}</span></div>
+            <strong className="tabular">{number(row.clicks)} / {number(row.impressions)} · {percent(row.observedClickRatio)}</strong>
+          </div>)}
+        </div>}
+                <p className="info-note">Resultado de preparación: <strong>{audit?.trainingReady ? "Listo para evaluación" : audit?.trainingReason || "Pendiente de auditoría"}</strong>. La auditoría no publica ni activa modelos.</p>
       </section>
 
       <section className="panel">
