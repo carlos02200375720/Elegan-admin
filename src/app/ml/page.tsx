@@ -126,6 +126,9 @@ export default function MlDiagnosticsPage() {
     { label: "Cobertura de características completa", ok: Boolean(conversion?.featureCoverageComplete) },
     { label: "Etiquetas negativas completas", ok: Boolean(conversion?.negativeLabelsComplete) },
     { label: "Fuentes de auditoría completas", ok: audit ? !audit.sourceTruncated : false },
+    { label: "Telemetría de inferencias conectada", ok: diagnostics?.recommendationApiToday?.available === true },
+    { label: "Telemetría de cola Android conectada", ok: diagnostics?.androidOfflineQueue?.available === true },
+    { label: "Registro de entrenamientos conectado", ok: diagnostics?.trainingExecution?.available === true },
   ];
 
   return (
@@ -164,7 +167,7 @@ export default function MlDiagnosticsPage() {
           <ModelPanel title="Modelo de interés" available={status?.modelAvailable} model={status?.model} />
           <ModelPanel title="Modelo de conversión" available={status?.conversionModelAvailable} state={status?.conversionModelState} model={status?.conversionModel} />
         </div>
-        <p className="info-note">El modelo de interés y el de conversión son independientes. Que un modelo esté disponible no demuestra por sí solo que mejore los resultados comerciales.</p>
+        <p className="info-note">El modelo de interés y el de conversión son independientes. Las métricas de entrenamiento incluyen comparación estadística con baseline; no equivalen a una prueba A/B contra el ranking híbrido ni demuestran por sí solas una mejora comercial.</p>
       </section>
 
       <section className="panel">
