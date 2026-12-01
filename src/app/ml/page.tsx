@@ -128,9 +128,9 @@ export default function MlDiagnosticsPage() {
     { label: "Cobertura de características completa", ok: Boolean(conversion?.featureCoverageComplete) },
     { label: "Etiquetas negativas completas", ok: Boolean(conversion?.negativeLabelsComplete) },
     { label: "Fuentes de auditoría completas", ok: audit ? !audit.sourceTruncated : false },
-    { label: "Telemetría de inferencias conectada", ok: diagnostics?.recommendationApiToday?.available === true },
-    { label: "Telemetría de cola Android conectada", ok: diagnostics?.androidOfflineQueue?.available === true },
-    { label: "Registro de entrenamientos conectado", ok: diagnostics?.trainingExecution?.available === true },
+    { label: "Telemetría de inferencias conectada", ok: diagnostics?.recommendationApiToday?.available === true && diagnostics?.recommendationApiToday?.hasData === true },
+    { label: "Telemetría de cola Android conectada", ok: diagnostics?.androidOfflineQueue?.available === true && diagnostics?.androidOfflineQueue?.hasReports === true },
+    { label: "Registro de entrenamientos conectado", ok: diagnostics?.trainingExecution?.available === true && (diagnostics?.trainingExecution?.recentRuns?.length || 0) > 0 },
   ];
 
   return (
