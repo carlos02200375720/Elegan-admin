@@ -8,6 +8,7 @@ import {
   FileText,
   ShieldAlert,
   Building2,
+  BrainCircuit,
   Truck,
   LayoutDashboard,
   LogOut,
@@ -27,6 +28,7 @@ import { getApiBase } from "@/lib/admin-api";
 const NAV_ITEMS = [
   { href: "/", label: "Resumen", icon: LayoutDashboard },
   { href: "/productos", label: "Productos", icon: Package },
+  { href: "/ml", label: "Diagnóstico de ML", icon: BrainCircuit },
   { href: "/categorias", label: "Categorías", icon: FolderTree },
   { href: "/anuncios", label: "Anuncios", icon: Megaphone },
   { href: "/cupones", label: "Cupones", icon: Ticket },
