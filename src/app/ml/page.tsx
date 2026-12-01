@@ -20,8 +20,22 @@ type Diagnostics = {
   measuredAt?: string;
   learningEvents?: { total?: number; lastReceivedAt?: string | null; lastEventType?: string | null; byType?: Record<string, { last7Days?: number; last30Days?: number }> };
   commercialEvents?: { verifiedPurchasesLast30Days?: number; cancelledPurchasesLast30Days?: number };
-  recommendationApiToday?: { requests?: number; mlRequests?: number; fallbackRequests?: number; categorySlots?: number };
-  androidOfflineQueue?: { available?: boolean; reason?: string };
+  recommendationApiToday?: {
+    available?: boolean; hasData?: boolean; requests?: number; mlRequests?: number;
+    fallbackRequests?: number; errors?: number; interestModelRequests?: number;
+    conversionModelRequests?: number; latencyMsTotal?: number; latencyMsMax?: number;
+    latencyBuckets?: Record<string, number>; algorithms?: Record<string, number>;
+    errorsByType?: Record<string, number>; endpoints?: Record<string, number>;
+    placements?: Record<string, number>;
+  };
+  inferenceHistory7Days?: Array<{ date?: string; requests?: number; mlRequests?: number; fallbackRequests?: number; errors?: number; latencyMsTotal?: number; latencyMsMax?: number }>;
+  modelUsage7Days?: Array<{ date?: string; interestModelVersion?: string | null; conversionModelVersion?: string | null; requests?: number; interestRequests?: number; conversionRequests?: number }>;
+  androidOfflineQueue?: {
+    available?: boolean; hasReports?: boolean; reports?: number; pendingMax?: number;
+    reportedPendingTotal?: number; reportedBatchSizeTotal?: number;
+    oldestPendingAgeSecondsMax?: number; workerAttemptMax?: number;
+    lastReportedAt?: string | null; reason?: string | null;
+  };
   trainingExecution?: { available?: boolean; recentRuns?: Array<{ model?: string; status?: string; startedAt?: string; finishedAt?: string; durationSeconds?: number; version?: string; reason?: string; errorType?: string; samples?: number; positive?: number; negative?: number; metrics?: Record<string, number | null> }> };
 };
 type Attribution = {
@@ -141,12 +155,34 @@ export default function MlDiagnosticsPage() {
       <section className="panel">
         <div className="panel-header"><h2>Uso de la API de recomendaciones · hoy</h2></div>
         <div className="kpi-grid">
-          <Metric label="Solicitudes" value={number(api?.requests ?? status?.monitoring?.requests)} />
-          <Metric label="Solicitudes ML" value={api?.mlRequests === undefined && status?.monitoring?.mlRequests === undefined ? "No instrumentado" : number(api?.mlRequests ?? status?.monitoring?.mlRequests)} />
-          <Metric label="Fallback" value={api?.fallbackRequests === undefined && status?.monitoring?.fallbackRequests === undefined ? "No instrumentado" : number(api?.fallbackRequests ?? status?.monitoring?.fallbackRequests)} />
+          <Metric label="Solicitudes" value={api?.hasData ? number(api.requests) : "Sin datos"} />
+          <Metric label="Inferencias ML" value={api?.hasData ? number(api.mlRequests) : "Sin datos"} />
+          <Metric label="Fallback" value={api?.hasData ? number(api.fallbackRequests) : "Sin datos"} />
+          <Metric label="Errores" value={api?.hasData ? number(api.errors) : "Sin datos"} />
+          <Metric label="Uso modelo interés" value={api?.hasData ? number(api.interestModelRequests) : "Sin datos"} />
+          <Metric label="Uso modelo conversión" value={api?.hasData ? number(api.conversionModelRequests) : "Sin datos"} />
+          <Metric label="Latencia media" value={api?.hasData && api.requests ? `${((api.latencyMsTotal || 0) / api.requests).toFixed(1)} ms` : "Sin datos"} />
+          <Metric label="Latencia máxima" value={api?.hasData && api.latencyMsMax !== undefined ? `${api.latencyMsMax.toFixed(1)} ms` : "Sin datos"} />
           <Metric label="CTR observado" value={feedbackImpressions ? percent(feedbackClicks / feedbackImpressions) : "Sin datos"} />
         </div>
-        <p className="info-note">La telemetría distingue solicitudes totales y solicitudes ML solo si el backend registra esos contadores. No se interpretan campos ausentes como cero.</p>
+        <p className="info-note">Las inferencias se agregan sin guardar identidades ni resultados por usuario. Las métricas aparecerán cuando la API reciba tráfico después del despliegue.</p>
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Distribución de algoritmos</h2></div>
+        {!api?.hasData || !Object.keys(api.algorithms || {}).length ? <p className="muted">Sin inferencias registradas hoy.</p> : <div className="data-list">
+          {Object.entries(api.algorithms || {}).map(([algorithm, count]) => <div className="data-row" key={algorithm}><strong>{algorithm}</strong><strong className="tabular">{number(count)}</strong></div>)}
+        </div>}
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Historial diario · últimos 7 días</h2></div>
+        {!diagnostics?.inferenceHistory7Days?.length ? <p className="muted">Sin historial de inferencias todavía.</p> : <div className="data-list">
+          {diagnostics.inferenceHistory7Days.map((day) => <div className="data-row" key={day.date}>
+            <strong>{day.date}</strong><span className="tabular">{number(day.requests)} solicitudes · {number(day.mlRequests)} ML · {number(day.fallbackRequests)} fallback · {number(day.errors)} errores</span>
+          </div>)}
+        </div>}
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Versiones utilizadas · últimos 7 días</h2></div>
+        {!diagnostics?.modelUsage7Days?.length ? <p className="muted">Sin uso de versiones registrado.</p> : <div className="data-list">
+          {diagnostics.modelUsage7Days.map((usage, index) => <div className="data-row" key={`${usage.date}-${index}`}>
+            <div className="row-info"><strong>{usage.date}</strong><span className="row-meta">Interés: {usage.interestModelVersion || "No usado"} · Conversión: {usage.conversionModelVersion || "No usado"}</span></div>
+            <strong className="tabular">{number(usage.requests)}</strong>
+          </div>)}
+        </div>}
       </section>
 
       <section className="panel">
@@ -181,8 +217,15 @@ export default function MlDiagnosticsPage() {
             <span className={`status-text ${check.ok ? "status-success" : "status-warning"}`}>{check.ok ? "Confirmado" : "Pendiente"}</span>
           </div>)}
         </div>
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Cola offline Android · telemetría agregada</h2></div>
+        <div className="kpi-grid">
+          <Metric label="Informes recibidos" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.reports) : "Sin datos"} />
+          <Metric label="Máximo pendiente observado" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.pendingMax) : "Sin datos"} />
+          <Metric label="Antigüedad máxima" value={diagnostics?.androidOfflineQueue?.hasReports ? `${number(diagnostics.androidOfflineQueue.oldestPendingAgeSecondsMax)} s` : "Sin datos"} />
+          <Metric label="Reintentos máximos" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.workerAttemptMax) : "Sin datos"} />
+        </div>
         <div className="toggle-row" style={{ marginTop: 16 }}>
-          <div className="toggle-copy"><strong className="toggle-title">Cola offline Android</strong><span className="toggle-desc">{diagnostics?.androidOfflineQueue?.reason || "Estado no disponible."}</span></div>
+          <div className="toggle-copy"><strong className="toggle-title">Último informe de cola</strong><span className="toggle-desc">{diagnostics?.androidOfflineQueue?.hasReports ? date(diagnostics.androidOfflineQueue.lastReportedAt) : diagnostics?.androidOfflineQueue?.reason || "Sin datos"}. Los informes se envían cuando el dispositivo consigue sincronizar; no permiten consultar un teléfono que permanece desconectado.</span></div>
           <AlertTriangle size={18} />
         </div>
         <div className="panel-header" style={{ marginTop: 20 }}><h2>Últimas ejecuciones de entrenamiento</h2></div>
