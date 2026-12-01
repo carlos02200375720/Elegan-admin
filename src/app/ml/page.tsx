@@ -218,7 +218,7 @@ export default function MlDiagnosticsPage() {
             <strong className="tabular">{number(counts.last7Days)} <span className="muted">/ 7 días</span></strong>
           </div>)}
         </div>
-        <p className="info-note">La cola Room/WorkManager vive en el teléfono y no puede leerse desde el backend. Este panel confirma únicamente los eventos que ya llegaron al servidor. Último tipo: {diagnostics?.learningEvents?.lastEventType || "Sin datos"}.</p>
+        <p className="info-note">El panel confirma los eventos que llegaron al servidor y muestra telemetría agregada de la cola Room/WorkManager cuando el teléfono vuelve a sincronizar. Último tipo: {diagnostics?.learningEvents?.lastEventType || "Sin datos"}.</p>
       </section>
 
       <section className="panel">
