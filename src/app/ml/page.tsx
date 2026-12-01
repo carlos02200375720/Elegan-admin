@@ -35,7 +35,9 @@ type Diagnostics = {
   inferenceHistory7Days?: Array<{ date?: string; requests?: number; mlRequests?: number; fallbackRequests?: number; errors?: number; latencyMsTotal?: number; latencyMsMax?: number }>;
   modelUsage7Days?: Array<{ date?: string; interestModelVersion?: string | null; conversionModelVersion?: string | null; requests?: number; interestRequests?: number; conversionRequests?: number }>;
   androidOfflineQueue?: {
-    available?: boolean; hasReports?: boolean; reports?: number; pendingMax?: number;
+    available?: boolean; hasReports?: boolean; reports?: number; failureReports?: number;
+    failureTypes?: Record<string, number>; httpStatuses?: Record<string, number>;
+    lastErrorAt?: string | null; pendingMax?: number;
     reportedPendingTotal?: number; reportedBatchSizeTotal?: number;
     oldestPendingAgeSecondsMax?: number; workerAttemptMax?: number;
     lastReportedAt?: string | null; reason?: string | null;
@@ -252,10 +254,14 @@ export default function MlDiagnosticsPage() {
         <div className="panel-header" style={{ marginTop: 18 }}><h2>Cola offline Android · telemetría agregada</h2></div>
         <div className="kpi-grid">
           <Metric label="Informes recibidos" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.reports) : "Sin datos"} />
+          <Metric label="Fallos reportados" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.failureReports) : "Sin datos"} />
           <Metric label="Máximo pendiente observado" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.pendingMax) : "Sin datos"} />
           <Metric label="Antigüedad máxima" value={diagnostics?.androidOfflineQueue?.hasReports ? `${number(diagnostics.androidOfflineQueue.oldestPendingAgeSecondsMax)} s` : "Sin datos"} />
           <Metric label="Reintentos máximos" value={diagnostics?.androidOfflineQueue?.hasReports ? number(diagnostics.androidOfflineQueue.workerAttemptMax) : "Sin datos"} />
         </div>
+        {diagnostics?.androidOfflineQueue?.hasReports && Object.keys(diagnostics.androidOfflineQueue.failureTypes || {}).length > 0 && <div className="data-list" style={{ marginTop: 12 }}>
+          {Object.entries(diagnostics.androidOfflineQueue.failureTypes || {}).map(([type, count]) => <div className="data-row" key={type}><span>{type}</span><strong className="tabular">{number(count)}</strong></div>)}
+        </div>}
         <div className="toggle-row" style={{ marginTop: 16 }}>
           <div className="toggle-copy"><strong className="toggle-title">Último informe de cola</strong><span className="toggle-desc">{diagnostics?.androidOfflineQueue?.hasReports ? date(diagnostics.androidOfflineQueue.lastReportedAt) : diagnostics?.androidOfflineQueue?.reason || "Sin datos"}. Los informes se envían cuando el dispositivo consigue sincronizar; no permiten consultar un teléfono que permanece desconectado.</span></div>
           <AlertTriangle size={18} />
