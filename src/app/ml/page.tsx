@@ -14,7 +14,7 @@ type MlStatus = {
   conversionModel?: { version?: string; trainedAt?: string; samples?: number; positive?: number; negative?: number; featureSchemaVersion?: number; metrics?: Record<string, number | null> } | null;
   history?: Array<{ version?: string; trainedAt?: string; samples?: number; metrics?: Record<string, number | null> }>;
   monitoring?: { requests?: number; mlRequests?: number; fallbackRequests?: number; categorySlots?: number; averageCategoriesPerResponse?: number };
-  feedbackByVersion?: Array<{ modelVersion?: string; impressions?: number; clicks?: number; observedClickRatio?: number }>;
+  feedbackByVersion?: Array<{ date?: string; modelVersion?: string; impressions?: number; clicks?: number; observedClickRatio?: number }>;
 };
 type Diagnostics = {
   measuredAt?: string;
