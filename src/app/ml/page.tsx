@@ -90,7 +90,11 @@ export default function MlDiagnosticsPage() {
     setLoading(false);
   }, [token, handleUnauthorized]);
 
-  useEffect(() => {\n    void refresh();\n    const interval = window.setInterval(() => void refresh(), 30000);\n    return () => window.clearInterval(interval);\n  }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 30000);
+    return () => window.clearInterval(interval);
+  }, [refresh]);
 
   const events = diagnostics?.learningEvents?.byType || {};
   const conversion = audit?.conversion;
