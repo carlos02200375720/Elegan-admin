@@ -28,6 +28,7 @@ type Diagnostics = {
     errorsByType?: Record<string, number>; endpoints?: Record<string, number>;
     placements?: Record<string, number>;
   };
+  eventIngestionToday?: { hasData?: boolean; batches?: number; acceptedEvents?: number; duplicateEvents?: number; failedBatches?: number; errorsByStatus?: Record<string, number>; lastReceivedAt?: string };
   inferenceHistory7Days?: Array<{ date?: string; requests?: number; mlRequests?: number; fallbackRequests?: number; errors?: number; latencyMsTotal?: number; latencyMsMax?: number }>;
   modelUsage7Days?: Array<{ date?: string; interestModelVersion?: string | null; conversionModelVersion?: string | null; requests?: number; interestRequests?: number; conversionRequests?: number }>;
   androidOfflineQueue?: {
@@ -141,6 +142,17 @@ export default function MlDiagnosticsPage() {
         <Metric label="Añadidos al carrito · 7 días" value={number(events.add_to_cart?.last7Days)} />
         <Metric label="Compras verificadas · 30 días" value={number(diagnostics?.commercialEvents?.verifiedPurchasesLast30Days)} />
         <Metric label="Compras canceladas · 30 días" value={number(diagnostics?.commercialEvents?.cancelledPurchasesLast30Days)} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-header"><h2>Fiabilidad de ingesta de eventos · hoy</h2></div>
+        <div className="kpi-grid">
+          <Metric label="Lotes recibidos" value={diagnostics?.eventIngestionToday?.hasData ? number(diagnostics.eventIngestionToday.batches) : "Sin datos"} />
+          <Metric label="Eventos aceptados" value={diagnostics?.eventIngestionToday?.hasData ? number(diagnostics.eventIngestionToday.acceptedEvents) : "Sin datos"} />
+          <Metric label="Duplicados idempotentes" value={diagnostics?.eventIngestionToday?.hasData ? number(diagnostics.eventIngestionToday.duplicateEvents) : "Sin datos"} />
+          <Metric label="Lotes fallidos" value={diagnostics?.eventIngestionToday?.hasData ? number(diagnostics.eventIngestionToday.failedBatches) : "Sin datos"} />
+        </div>
+        <p className="info-note">Los duplicados son reintentos reconocidos por la clave idempotente; no se vuelven a insertar como eventos nuevos.</p>
       </section>
 
       <section className="panel">
