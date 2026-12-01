@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, BrainCircuit, RefreshCw, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Activity, BrainCircuit, RefreshCw, ShieldCheck } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { adminFetch } from "@/lib/admin-api";
@@ -22,7 +22,7 @@ type Diagnostics = {
   commercialEvents?: { verifiedPurchasesLast30Days?: number; cancelledPurchasesLast30Days?: number };
   recommendationApiToday?: { requests?: number; mlRequests?: number; fallbackRequests?: number; categorySlots?: number };
   androidOfflineQueue?: { available?: boolean; reason?: string };
-  trainingExecution?: { available?: boolean; reason?: string };
+  trainingExecution?: { available?: boolean; recentRuns?: Array<{ model?: string; status?: string; startedAt?: string; finishedAt?: string; durationSeconds?: number; version?: string; reason?: string; errorType?: string; samples?: number; positive?: number; negative?: number; metrics?: Record<string, number | null> }> };
 };
 type Attribution = {
   measuredAt?: string; sourceTruncated?: boolean; trainingReady?: boolean; trainingReason?: string;
@@ -95,6 +95,9 @@ export default function MlDiagnosticsPage() {
   const events = diagnostics?.learningEvents?.byType || {};
   const conversion = audit?.conversion;
   const api = diagnostics?.recommendationApiToday;
+  const feedback = status?.feedbackByVersion || [];
+  const feedbackImpressions = feedback.reduce((sum, item) => sum + (item.impressions || 0), 0);
+  const feedbackClicks = feedback.reduce((sum, item) => sum + (item.clicks || 0), 0);
   const readyChecks = [
     { label: "Modelo de interés cargado", ok: Boolean(status?.modelAvailable) },
     { label: "Modelo de conversión válido", ok: Boolean(status?.conversionModelAvailable) },
@@ -137,7 +140,7 @@ export default function MlDiagnosticsPage() {
           <Metric label="Solicitudes" value={number(api?.requests ?? status?.monitoring?.requests)} />
           <Metric label="Solicitudes ML" value={api?.mlRequests === undefined && status?.monitoring?.mlRequests === undefined ? "No instrumentado" : number(api?.mlRequests ?? status?.monitoring?.mlRequests)} />
           <Metric label="Fallback" value={api?.fallbackRequests === undefined && status?.monitoring?.fallbackRequests === undefined ? "No instrumentado" : number(api?.fallbackRequests ?? status?.monitoring?.fallbackRequests)} />
-          <Metric label="CTR observado" value={percent(status?.feedbackByVersion?.reduce((sum, item) => sum + (item.clicks || 0), 0) / Math.max(1, status?.feedbackByVersion?.reduce((sum, item) => sum + (item.impressions || 0), 0)))} />
+          <Metric label="CTR observado" value={feedbackImpressions ? percent(feedbackClicks / feedbackImpressions) : "Sin datos"} />
         </div>
         <p className="info-note">La telemetría distingue solicitudes totales y solicitudes ML solo si el backend registra esos contadores. No se interpretan campos ausentes como cero.</p>
       </section>
@@ -178,10 +181,18 @@ export default function MlDiagnosticsPage() {
           <div className="toggle-copy"><strong className="toggle-title">Cola offline Android</strong><span className="toggle-desc">{diagnostics?.androidOfflineQueue?.reason || "Estado no disponible."}</span></div>
           <AlertTriangle size={18} />
         </div>
-        <div className="toggle-row" style={{ marginTop: 10 }}>
-          <div className="toggle-copy"><strong className="toggle-title">Historial de ejecuciones de entrenamiento</strong><span className="toggle-desc">{diagnostics?.trainingExecution?.reason || "Estado no disponible."}</span></div>
-          <AlertTriangle size={18} />
-        </div>
+        <div className="panel-header" style={{ marginTop: 20 }}><h2>Últimas ejecuciones de entrenamiento</h2></div>
+        {!diagnostics?.trainingExecution?.recentRuns?.length ? (
+          <p className="muted">Todavía no hay ejecuciones registradas. Cuando se ejecute cualquiera de los entrenadores, su resultado aparecerá aquí.</p>
+        ) : <div className="data-list">
+          {diagnostics.trainingExecution.recentRuns.map((run, index) => <div className="data-row" key={index}>
+            <div className="row-info">
+              <strong>{run.model === "conversion" ? "Modelo de conversión" : "Modelo de interés"}</strong>
+              <span className="row-meta">{date(run.startedAt)} · {run.durationSeconds?.toFixed(1) ?? "—"} s · {run.reason || run.version || "Sin detalle"}</span>
+            </div>
+            <span className={`status-text ${run.status === "published" ? "status-success" : "status-warning"}`}>{run.status === "published" ? "Publicado" : run.status === "failed" ? `Error: ${run.errorType || "desconocido"}` : "No publicado"}</span>
+          </div>)}
+        </div>}
       </section>
     </AdminShell>
   );
