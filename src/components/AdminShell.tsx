@@ -77,6 +77,8 @@ export function AdminShell({
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelay = 1000;
     let hasConnectedBefore = false;
+    let heartbeatWatchdog: ReturnType<typeof setInterval> | undefined;
+    let lastHeartbeatAt = Date.now();
 
     const dispatchFullResync = () => {
       [
@@ -122,19 +124,32 @@ export function AdminShell({
         return;
       }
       socket.onopen = () => {
+        lastHeartbeatAt = Date.now();
         socket?.send(JSON.stringify({ token }));
+        heartbeatWatchdog = setInterval(() => {
+          if (Date.now() - lastHeartbeatAt > 65000) {
+            socket?.close();
+          }
+        }, 15000);
       };
       socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(String(event.data));
+          if (payload.type === "heartbeat") {
+            lastHeartbeatAt = Date.now();
+            return;
+          }
           if (payload.type === "connected") {
+            lastHeartbeatAt = Date.now();
             retryDelay = 1000;
             if (hasConnectedBefore) dispatchFullResync();
             hasConnectedBefore = true;
           } else if (payload.type === "resync_required") {
+            lastHeartbeatAt = Date.now();
             // El Change Stream se recuperó; cubrir los cambios perdidos.
             dispatchFullResync();
           } else if (payload.type === "data_changed" && typeof payload.collection === "string") {
+            lastHeartbeatAt = Date.now();
             window.dispatchEvent(new CustomEvent("elegan:realtime", { detail: payload }));
           }
         } catch {
@@ -143,6 +158,8 @@ export function AdminShell({
       };
       socket.onerror = () => socket?.close();
       socket.onclose = () => {
+        if (heartbeatWatchdog) clearInterval(heartbeatWatchdog);
+        heartbeatWatchdog = undefined;
         if (disposed) return;
         reconnectTimer = setTimeout(connect, retryDelay);
         retryDelay = Math.min(retryDelay * 2, 15000);
@@ -153,6 +170,7 @@ export function AdminShell({
     return () => {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (heartbeatWatchdog) clearInterval(heartbeatWatchdog);
       socket?.close();
     };
   }, [token]);
