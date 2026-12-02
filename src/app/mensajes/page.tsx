@@ -35,6 +35,76 @@ function formatTime(raw?: string): string {
   });
 }
 
+function MensajeAdjunto({
+  message,
+  token,
+  onUnauthorized,
+}: {
+  message: MessageItem;
+  token: string;
+  onUnauthorized: () => void;
+}) {
+  const [source, setSource] = useState("");
+  useEffect(() => {
+    const raw = String(message.mediaUrl || "");
+    if (!raw) {
+      setSource("");
+      return;
+    }
+    if (!raw.startsWith("/api/movil/messages/media/")) {
+      setSource(raw);
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl = "";
+    setSource("");
+    void fetch(resolveAdminMessageMediaUrl(raw), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (response.status === 401 || response.status === 403) onUnauthorized();
+        if (!response.ok) throw new Error("No se pudo cargar el adjunto privado.");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSource(objectUrl);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSource("");
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [message.mediaUrl, token, onUnauthorized]);
+
+  if (!source) return <span className="muted-sm">Cargando adjunto seguro...</span>;
+  if (String(message.mediaType || "").toLowerCase() === "video") {
+    return (
+      <video
+        controls
+        preload="metadata"
+        src={source}
+        style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, borderRadius: 10 }}
+      />
+    );
+  }
+  return (
+    <a href={source} target="_blank" rel="noreferrer">
+      <img
+        src={source}
+        alt="Adjunto de la conversación"
+        loading="lazy"
+        style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, objectFit: "contain", borderRadius: 10 }}
+      />
+    </a>
+  );
+}
+
 function MensajesInbox() {
   const searchParams = useSearchParams();
   const initialUserId = searchParams.get("user_id") ?? "";
@@ -368,23 +438,11 @@ function MensajesInbox() {
                         {msg.text && <div>{msg.text}</div>}
                         {msg.mediaUrl && (
                           <div style={{ marginTop: 8 }}>
-                            {String(msg.mediaType || "").toLowerCase() === "video" ? (
-                              <video
-                                controls
-                                preload="metadata"
-                                src={resolveAdminMessageMediaUrl(String(msg.mediaUrl))}
-                                style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, borderRadius: 10 }}
-                              />
-                            ) : (
-                              <a href={resolveAdminMessageMediaUrl(String(msg.mediaUrl))} target="_blank" rel="noreferrer">
-                                <img
-                                  src={String(msg.mediaUrl)}
-                                  alt="Adjunto de la conversación"
-                                  loading="lazy"
-                                  style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, objectFit: "contain", borderRadius: 10 }}
-                                />
-                              </a>
-                            )}
+                            <MensajeAdjunto
+                              message={msg}
+                              token={token}
+                              onUnauthorized={handleUnauthorized}
+                            />
                           </div>
                         )}
                         <div className="msg-meta">
