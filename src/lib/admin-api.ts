@@ -1151,9 +1151,10 @@ export async function replyToClientMessage(
   text: string,
   token: string,
   onUnauthorized?: () => void,
-  attachment?: { mediaUrl: string; mediaType: "image" | "video" }
+  attachment?: { mediaUrl: string; mediaType: "image" | "video" },
+  clientMessageId: string = crypto.randomUUID()
 ): Promise<unknown> {
-  const payload: Record<string, string> = { text };
+  const payload: Record<string, string> = { text, clientMessageId };
   if (attachment) {
     payload.mediaUrl = attachment.mediaUrl;
     payload.mediaType = attachment.mediaType;
