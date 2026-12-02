@@ -11,6 +11,7 @@ import {
   MessageItem,
   MessageThread,
   replyToClientMessage,
+  uploadAdminMedia,
 } from "@/lib/admin-api";
 
 function isFromAdmin(msg: MessageItem): boolean {
@@ -50,6 +51,7 @@ function MensajesInbox() {
   const [sending, setSending] = useState(false);
   const [search, setSearch] = useState("");
   const [replyText, setReplyText] = useState("");
+  const [replyFile, setReplyFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const conversationBodyRef = useRef<HTMLDivElement | null>(null);
@@ -142,14 +144,24 @@ function MensajesInbox() {
     event.preventDefault();
     if (!token || !selectedUserId) return;
     const text = replyText.trim();
-    if (!text) return;
+    if (!text && !replyFile) return;
 
     setSending(true);
     setError("");
     setNotice("");
     try {
-      await replyToClientMessage(selectedUserId, text, token, handleUnauthorized);
+      let attachment: { mediaUrl: string; mediaType: "image" | "video" } | undefined;
+      if (replyFile) {
+        const uploaded = await uploadAdminMedia(replyFile, token, handleUnauthorized);
+        if (!uploaded.url) throw new Error("El servidor no devolvió la URL del adjunto.");
+        attachment = {
+          mediaUrl: uploaded.url,
+          mediaType: uploaded.contentType?.toLowerCase().startsWith("video/") ? "video" : "image",
+        };
+      }
+      await replyToClientMessage(selectedUserId, text, token, handleUnauthorized, attachment);
       setReplyText("");
+      setReplyFile(null);
       setNotice("Respuesta enviada.");
       await Promise.all([loadThreadDetail(selectedUserId), loadAllThreads()]);
     } catch (err) {
@@ -306,7 +318,28 @@ function MensajesInbox() {
                         key={msg.id || `${idx}-${msg.createdAt || ""}`}
                         className={`msg-bubble ${admin ? "is-admin" : ""}`}
                       >
-                        <div>{msg.text}</div>
+                        {msg.text && <div>{msg.text}</div>}
+                        {msg.mediaUrl && (
+                          <div style={{ marginTop: 8 }}>
+                            {String(msg.mediaType || "").toLowerCase() === "video" ? (
+                              <video
+                                controls
+                                preload="metadata"
+                                src={String(msg.mediaUrl)}
+                                style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, borderRadius: 10 }}
+                              />
+                            ) : (
+                              <a href={String(msg.mediaUrl)} target="_blank" rel="noreferrer">
+                                <img
+                                  src={String(msg.mediaUrl)}
+                                  alt="Adjunto de la conversación"
+                                  loading="lazy"
+                                  style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, objectFit: "contain", borderRadius: 10 }}
+                                />
+                              </a>
+                            )}
+                          </div>
+                        )}
                         <div className="msg-meta">
                           {admin ? "Administración" : selectedThread?.userName || "Cliente"}
                           {msg.createdAt ? ` · ${formatTime(msg.createdAt)}` : ""}
@@ -318,17 +351,34 @@ function MensajesInbox() {
               </div>
 
               <form className="msg-composer" onSubmit={handleSendReply}>
-                <textarea
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Escribe tu respuesta para el cliente..."
-                  aria-label="Responder mensaje"
-                  required
-                />
+                <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 0 }}>
+                  <textarea
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Escribe tu respuesta para el cliente..."
+                    aria-label="Responder mensaje"
+                  />
+                  <label className="muted-sm">
+                    Adjuntar evidencia (imagen o vídeo)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                      onChange={(e) => setReplyFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  {replyFile && (
+                    <div className="muted-sm">
+                      {replyFile.name}
+                      <button type="button" className="button-secondary" onClick={() => setReplyFile(null)}>
+                        Quitar archivo
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button
                   type="submit"
                   className="button-primary"
-                  disabled={sending || !replyText.trim()}
+                  disabled={sending || (!replyText.trim() && !replyFile)}
                 >
                   <Send size={14} />
                   <span>{sending ? "Enviando..." : "Enviar"}</span>

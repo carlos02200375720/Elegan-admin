@@ -278,6 +278,9 @@ export type MessageItem = {
   fromAdmin?: boolean;
   isAdmin?: boolean;
   text: string;
+  mediaUrl?: string;
+  mediaType?: string;
+  mediaName?: string;
   createdAt?: string;
   timestamp?: string;
   [key: string]: unknown;
@@ -1123,23 +1126,43 @@ export async function listMessages(
   userId?: string,
   onUnauthorized?: () => void
 ): Promise<MessageThread[]> {
-  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
-  const data = await adminFetch<unknown>(`/api/admin/messages${query}`, { token, onUnauthorized });
-  return normalizeMessageThreads(data);
+  const collected: Record<string, unknown>[] = [];
+  let cursor: string | undefined;
+  let pages = 0;
+  do {
+    const params = new URLSearchParams({ limit: "100" });
+    if (userId) params.set("user_id", userId);
+    if (cursor) params.set("cursor", cursor);
+    const data = await adminFetch<unknown>(`/api/admin/messages?${params.toString()}`, { token, onUnauthorized });
+    collected.push(...unwrapItems<Record<string, unknown>>(data, ["messages", "conversations", "threads"]));
+    const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
+    cursor = typeof record.nextCursor === "string" ? record.nextCursor : undefined;
+    pages += 1;
+    if (record.hasMore !== true) break;
+    if (!cursor || pages >= 100) {
+      throw new AdminApiError("No se pudo completar la carga paginada de conversaciones.", 502);
+    }
+  } while (true);
+  return normalizeMessageThreads({ items: collected });
 }
 
 export async function replyToClientMessage(
   userId: string,
   text: string,
   token: string,
-  onUnauthorized?: () => void
+  onUnauthorized?: () => void,
+  attachment?: { mediaUrl: string; mediaType: "image" | "video" }
 ): Promise<unknown> {
-  // Strict extra="forbid": enviar exclusivamente { text }
+  const payload: Record<string, string> = { text };
+  if (attachment) {
+    payload.mediaUrl = attachment.mediaUrl;
+    payload.mediaType = attachment.mediaType;
+  }
   return adminFetch<unknown>(`/api/admin/messages/${encodeURIComponent(userId)}`, {
     method: "POST",
     token,
     onUnauthorized,
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(payload),
   });
 }
 
