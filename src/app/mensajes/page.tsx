@@ -231,9 +231,10 @@ function MensajesInbox() {
         for (const message of page.messages) {
           if (message.id && !byId.has(message.id)) byId.set(message.id, message);
         }
-        return Array.from(byId.values()).sort((a, b) =>
-          String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
-        );
+        return Array.from(byId.values()).sort((a, b) => {
+          const byDate = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+          return byDate || String(a.id || "").localeCompare(String(b.id || ""));
+        });
       });
       setHistoryCursor(page.nextCursor);
       setHasMoreHistory(page.hasMore);
