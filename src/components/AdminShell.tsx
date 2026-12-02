@@ -76,6 +76,34 @@ export function AdminShell({
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelay = 1000;
+    let hasConnectedBefore = false;
+
+    const dispatchFullResync = () => {
+      [
+        "products",
+        "store_categories",
+        "announcements",
+        "legal_documents",
+        "orders",
+        "cart",
+        "supportMessages",
+        "comments",
+        "likes",
+        "guardadas",
+        "publication_shares",
+        "coupons",
+        "bank_accounts",
+        "cash_on_delivery",
+        "user_presence",
+        "blocked_users",
+        "comment_reports",
+        "usuarios",
+      ].forEach((collection) => {
+        window.dispatchEvent(new CustomEvent("elegan:realtime", {
+          detail: { type: "data_changed", collection, operation: "resync" },
+        }));
+      });
+    };
 
     const connect = () => {
       if (disposed) return;
@@ -101,33 +129,11 @@ export function AdminShell({
           const payload = JSON.parse(String(event.data));
           if (payload.type === "connected") {
             retryDelay = 1000;
+            if (hasConnectedBefore) dispatchFullResync();
+            hasConnectedBefore = true;
           } else if (payload.type === "resync_required") {
-            // El Change Stream se recuperó; recarga las áreas activas para
-            // cubrir el intervalo en que MongoDB no estaba emitiendo eventos.
-            [
-              "products",
-              "store_categories",
-              "announcements",
-              "legal_documents",
-              "orders",
-              "cart",
-              "supportMessages",
-              "comments",
-              "likes",
-              "guardadas",
-              "publication_shares",
-              "coupons",
-              "bank_accounts",
-              "cash_on_delivery",
-              "user_presence",
-              "blocked_users",
-              "comment_reports",
-              "usuarios",
-            ].forEach((collection) => {
-              window.dispatchEvent(new CustomEvent("elegan:realtime", {
-                detail: { type: "data_changed", collection, operation: "resync" },
-              }));
-            });
+            // El Change Stream se recuperó; cubrir los cambios perdidos.
+            dispatchFullResync();
           } else if (payload.type === "data_changed" && typeof payload.collection === "string") {
             window.dispatchEvent(new CustomEvent("elegan:realtime", { detail: payload }));
           }
