@@ -1146,6 +1146,33 @@ export async function listMessageConversationsPage(
   };
 }
 
+export type MessageHistoryPage = {
+  messages: MessageItem[];
+  nextCursor?: string;
+  hasMore: boolean;
+};
+
+export async function listMessageHistoryPage(
+  token: string,
+  userId: string,
+  cursor?: string,
+  onUnauthorized?: () => void
+): Promise<MessageHistoryPage> {
+  const params = new URLSearchParams({ limit: "100", user_id: userId });
+  if (cursor) params.set("cursor", cursor);
+  const data = await adminFetch<unknown>(`/api/admin/messages?${params.toString()}`, {
+    token,
+    onUnauthorized,
+  });
+  const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  const thread = normalizeMessageThreads(data).find((item) => item.userId === userId);
+  return {
+    messages: thread?.messages ?? [],
+    nextCursor: typeof record.nextCursor === "string" ? record.nextCursor : undefined,
+    hasMore: record.hasMore === true,
+  };
+}
+
 export async function listMessages(
   token: string,
   userId?: string,
