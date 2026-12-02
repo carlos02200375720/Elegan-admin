@@ -1121,26 +1121,58 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
   return Array.from(map.values());
 }
 
+export type MessageConversationsPage = {
+  threads: MessageThread[];
+  nextCursor?: string;
+  hasMore: boolean;
+};
+
+export async function listMessageConversationsPage(
+  token: string,
+  cursor?: string,
+  onUnauthorized?: () => void
+): Promise<MessageConversationsPage> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (cursor) params.set("cursor", cursor);
+  const data = await adminFetch<unknown>(`/api/admin/messages?${params.toString()}`, {
+    token,
+    onUnauthorized,
+  });
+  const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  return {
+    threads: normalizeMessageThreads(data),
+    nextCursor: typeof record.nextCursor === "string" ? record.nextCursor : undefined,
+    hasMore: record.hasMore === true,
+  };
+}
+
 export async function listMessages(
   token: string,
   userId?: string,
   onUnauthorized?: () => void
 ): Promise<MessageThread[]> {
+  if (!userId) {
+    const page = await listMessageConversationsPage(token, undefined, onUnauthorized);
+    return page.threads;
+  }
+
   const collected: Record<string, unknown>[] = [];
   let cursor: string | undefined;
   let pages = 0;
   do {
-    const params = new URLSearchParams({ limit: "100" });
-    if (userId) params.set("user_id", userId);
+    const params = new URLSearchParams({ limit: "100", user_id: userId });
     if (cursor) params.set("cursor", cursor);
-    const data = await adminFetch<unknown>(`/api/admin/messages?${params.toString()}`, { token, onUnauthorized });
-    collected.push(...unwrapItems<Record<string, unknown>>(data, ["messages", "conversations", "threads"]));
+    const data = await adminFetch<unknown>(`/api/admin/messages?${params.toString()}`, {
+      token,
+      onUnauthorized,
+    });
+    collected.push(...unwrapItems<Record<string, unknown>>(data, ["messages"]));
     const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
     cursor = typeof record.nextCursor === "string" ? record.nextCursor : undefined;
     pages += 1;
     if (record.hasMore !== true) break;
     if (!cursor || pages >= 100) {
-      throw new AdminApiError("No se pudo completar la carga paginada de conversaciones.", 502);
+      throw new AdminApiError("No se pudo completar la carga paginada del historial.", 502);
     }
   } while (true);
   return normalizeMessageThreads({ items: collected });
