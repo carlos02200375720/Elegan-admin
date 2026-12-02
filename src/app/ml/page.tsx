@@ -136,12 +136,23 @@ export default function MlDiagnosticsPage() {
   ];
 
   return (
-    <AdminShell title="Diagnóstico de ML" subtitle="Supervisión de eventos, atribución comercial, modelos, entrenamiento e inferencia. Los datos se consultan directamente desde el backend.">
+    <AdminShell
+      title="Diagnóstico de ML"
+      subtitle="Supervisión de eventos, atribución comercial, modelos, entrenamiento e inferencia. Los datos se consultan directamente desde el backend."
+      actions={
+        <button
+          className="button-secondary"
+          type="button"
+          onClick={() => void refresh()}
+          disabled={loading}
+        >
+          <RefreshCw size={14} />
+          <span>{loading ? "Actualizando..." : "Actualizar diagnóstico"}</span>
+        </button>
+      }
+    >
       <div className="toolbar" style={{ paddingTop: 0, borderBottom: 0 }}>
         <div className="row-meta"><Activity size={16} /><span>Última lectura: {date(diagnostics?.measuredAt)}</span></div>
-        <button className="button-secondary" type="button" onClick={() => void refresh()} disabled={loading}>
-          <RefreshCw size={14} />{loading ? "Actualizando..." : "Actualizar diagnóstico"}
-        </button>
       </div>
       {error && <p className="message error" role="alert">{error}</p>}
 
