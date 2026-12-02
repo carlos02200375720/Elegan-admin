@@ -57,6 +57,7 @@ function MensajesInbox() {
   const conversationBodyRef = useRef<HTMLDivElement | null>(null);
   const lastScrolledThreadRef = useRef("");
   const lastMessageCountRef = useRef(0);
+  const replyIdempotencyKeyRef = useRef("");
 
   useEffect(() => {
     threadsRef.current = threads;
@@ -159,7 +160,14 @@ function MensajesInbox() {
           mediaType: uploaded.contentType?.toLowerCase().startsWith("video/") ? "video" : "image",
         };
       }
-      await replyToClientMessage(selectedUserId, text, token, handleUnauthorized, attachment);
+      if (!replyIdempotencyKeyRef.current) {
+        replyIdempotencyKeyRef.current = crypto.randomUUID();
+      }
+      await replyToClientMessage(
+        selectedUserId, text, token, handleUnauthorized, attachment,
+        replyIdempotencyKeyRef.current
+      );
+      replyIdempotencyKeyRef.current = "";
       setReplyText("");
       setReplyFile(null);
       setNotice("Respuesta enviada.");
