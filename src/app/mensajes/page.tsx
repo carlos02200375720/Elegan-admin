@@ -8,6 +8,7 @@ import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { subscribeRealtime } from "@/lib/realtime-events";
 import {
   listMessages,
+  listMessageConversationsPage,
   MessageItem,
   MessageThread,
   replyToClientMessage,
@@ -48,6 +49,9 @@ function MensajesInbox() {
   const [activeMessages, setActiveMessages] = useState<MessageItem[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
+  const [loadingMoreThreads, setLoadingMoreThreads] = useState(false);
+  const [nextThreadsCursor, setNextThreadsCursor] = useState<string | undefined>();
+  const [hasMoreThreads, setHasMoreThreads] = useState(false);
   const [sending, setSending] = useState(false);
   const [search, setSearch] = useState("");
   const [replyText, setReplyText] = useState("");
@@ -71,12 +75,14 @@ function MensajesInbox() {
     }
     const requestId = ++listRequestRef.current;
     try {
-      const result = await listMessages(token, undefined, handleUnauthorized);
+      const page = await listMessageConversationsPage(token, undefined, handleUnauthorized);
       if (requestId !== listRequestRef.current) return;
-      setThreads(result);
+      setThreads(page.threads);
+      setNextThreadsCursor(page.nextCursor);
+      setHasMoreThreads(page.hasMore);
       setSelectedUserId((current) => {
         if (current) return current;
-        return result[0]?.userId ?? "";
+        return page.threads[0]?.userId ?? "";
       });
     } catch (err) {
       if (requestId === listRequestRef.current) {
@@ -86,6 +92,27 @@ function MensajesInbox() {
       if (requestId === listRequestRef.current) setLoadingList(false);
     }
   }, [token, handleUnauthorized]);
+
+  const loadMoreThreads = useCallback(async () => {
+    if (!token || !nextThreadsCursor || loadingMoreThreads) return;
+    setLoadingMoreThreads(true);
+    try {
+      const page = await listMessageConversationsPage(token, nextThreadsCursor, handleUnauthorized);
+      setThreads((current) => {
+        const byUser = new Map(current.map((thread) => [thread.userId, thread]));
+        for (const thread of page.threads) {
+          if (!byUser.has(thread.userId)) byUser.set(thread.userId, thread);
+        }
+        return Array.from(byUser.values());
+      });
+      setNextThreadsCursor(page.nextCursor);
+      setHasMoreThreads(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar más conversaciones.");
+    } finally {
+      setLoadingMoreThreads(false);
+    }
+  }, [token, nextThreadsCursor, loadingMoreThreads, handleUnauthorized]);
 
   const loadThreadDetail = useCallback(
     async (userId: string, silent = false) => {
@@ -281,6 +308,17 @@ function MensajesInbox() {
                   </span>
                 </button>
               ))
+            )}
+            {hasMoreThreads && !search.trim() && (
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={loadingMoreThreads}
+                onClick={() => void loadMoreThreads()}
+                style={{ width: "100%", margin: "10px 0" }}
+              >
+                {loadingMoreThreads ? "Cargando..." : "Cargar más conversaciones"}
+              </button>
             )}
           </div>
         </div>
