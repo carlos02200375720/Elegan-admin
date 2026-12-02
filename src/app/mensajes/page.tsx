@@ -140,6 +140,19 @@ function MensajesInbox() {
     });
   }, [token, loadAllThreads, loadThreadDetail]);
 
+  // Respaldo de sincronización: no dependemos exclusivamente del WebSocket.
+  // Si el evento en tiempo real se pierde o la conexión se interrumpe,
+  // la bandeja recupera mensajes nuevos en el siguiente ciclo.
+  useEffect(() => {
+    if (!token) return;
+    const intervalId = window.setInterval(() => {
+      void loadAllThreads(true);
+      const currentUserId = selectedUserIdRef.current;
+      if (currentUserId) void loadThreadDetail(currentUserId, true);
+    }, 5000);
+    return () => window.clearInterval(intervalId);
+  }, [token, loadAllThreads, loadThreadDetail]);
+
   async function handleSendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token || !selectedUserId) return;
