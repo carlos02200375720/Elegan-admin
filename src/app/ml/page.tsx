@@ -42,6 +42,8 @@ type Diagnostics = {
     oldestPendingAgeSecondsMax?: number; workerAttemptMax?: number;
     lastReportedAt?: string | null; reason?: string | null;
   };
+  individualLearning?: { available?: boolean; profiles?: number; userProfiles?: number; visitorProfiles?: number; learnedSignals?: number; lastActivityAt?: string | null; updateMode?: string };
+  profileProjectionQueue?: { pending?: number; applied?: number; deadLetter?: number; orphaned?: number };
   trainingExecution?: { available?: boolean; recentRuns?: Array<{ model?: string; status?: string; startedAt?: string; finishedAt?: string; durationSeconds?: number; version?: string; reason?: string; errorType?: string; samples?: number; positive?: number; negative?: number; metrics?: Record<string, number | null> }> };
 };
 type Attribution = {
@@ -161,6 +163,25 @@ export default function MlDiagnosticsPage() {
           <Metric label="Lotes fallidos" value={diagnostics?.eventIngestionToday?.hasData ? number(diagnostics.eventIngestionToday.failedBatches) : "Sin datos"} />
         </div>
         <p className="info-note">Los duplicados son reintentos reconocidos por la clave idempotente; no se vuelven a insertar como eventos nuevos.</p>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header"><h2>Aprendizaje individual y recuperación de perfiles</h2><BrainCircuit size={19} /></div>
+        <p className="info-note">Cada usuario y visitante mantiene su propia afinidad. Los identificadores se representan mediante hashes; este panel solo presenta conteos agregados.</p>
+        <div className="kpi-grid">
+          <Metric label="Perfiles individuales" value={diagnostics?.individualLearning?.available ? number(diagnostics.individualLearning.profiles) : "Sin datos"} />
+          <Metric label="Perfiles de usuarios" value={diagnostics?.individualLearning?.available ? number(diagnostics.individualLearning.userProfiles) : "Sin datos"} />
+          <Metric label="Perfiles de visitantes" value={diagnostics?.individualLearning?.available ? number(diagnostics.individualLearning.visitorProfiles) : "Sin datos"} />
+          <Metric label="Señales aprendidas" value={diagnostics?.individualLearning?.available ? number(diagnostics.individualLearning.learnedSignals) : "Sin datos"} />
+        </div>
+        <div className="panel-header" style={{ marginTop: 18 }}><h2>Cola persistente de proyecciones</h2></div>
+        <div className="kpi-grid">
+          <Metric label="Pendientes" value={diagnostics?.profileProjectionQueue ? number(diagnostics.profileProjectionQueue.pending) : "Sin datos"} />
+          <Metric label="Aplicadas" value={diagnostics?.profileProjectionQueue ? number(diagnostics.profileProjectionQueue.applied) : "Sin datos"} />
+          <Metric label="Fallos definitivos" value={diagnostics?.profileProjectionQueue ? number(diagnostics.profileProjectionQueue.deadLetter) : "Sin datos"} />
+          <Metric label="Sin evento origen" value={diagnostics?.profileProjectionQueue ? number(diagnostics.profileProjectionQueue.orphaned) : "Sin datos"} />
+        </div>
+        <p className="info-note">Última actividad individual: {date(diagnostics?.individualLearning?.lastActivityAt)}. Un aumento sostenido de pendientes, fallos definitivos u huérfanos requiere investigación antes de considerar saludable la ingesta.</p>
       </section>
 
       <section className="panel">
