@@ -1283,7 +1283,7 @@ export async function uploadAdminMedia(
   supportAttachment = false
 ): Promise<UploadedMedia> {
   const apiBase = getApiBase();
-  const endpoint = supportAttachment ? "/api/admin/media/support" : endpoint;
+  const endpoint = supportAttachment ? "/api/admin/media/support" : "/api/admin/media";
   let raw: unknown;
 
   // Los archivos multimedia no deben atravesar la función proxy de Vercel:
@@ -1343,7 +1343,7 @@ export async function uploadAdminMedia(
 export function resolveAdminMessageMediaUrl(rawUrl: string): string {
   const value = rawUrl.trim();
   if (!value) return "";
-  if (/^https:\\/\\//i.test(value)) return value;
+  if (value.startsWith("https://")) return value;
   if (value.startsWith("/api/movil/messages/media/")) {
     const base = getApiBase();
     return base ? `${base}${value}` : value;
