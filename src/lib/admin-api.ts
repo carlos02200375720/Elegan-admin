@@ -1346,7 +1346,11 @@ export function resolveAdminMessageMediaUrl(rawUrl: string): string {
   if (value.startsWith("https://")) return value;
   if (value.startsWith("/api/movil/messages/media/")) {
     const base = getApiBase();
-    return base ? `${base}${value}` : value;
+    const adminPath = value.replace(
+      "/api/movil/messages/media/",
+      "/api/admin/messages/media/"
+    );
+    return base ? `${base}${adminPath}` : adminPath;
   }
   return value;
 }
