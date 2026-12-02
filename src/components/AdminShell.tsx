@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   FolderTree,
   FileText,
@@ -49,6 +49,38 @@ type AdminShellProps = {
   children: ReactNode;
 };
 
+const SIDEBAR_SCROLL_STORAGE_KEY = "elegan_admin_sidebar_scroll_top";
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+let savedSidebarScrollTop: number | null = null;
+
+function readSavedSidebarScrollTop(): number | null {
+  if (savedSidebarScrollTop !== null) return savedSidebarScrollTop;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SIDEBAR_SCROLL_STORAGE_KEY);
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      savedSidebarScrollTop = parsed;
+      return parsed;
+    }
+  } catch {
+    // Ignorar si sessionStorage no está disponible.
+  }
+  return null;
+}
+
+function writeSavedSidebarScrollTop(scrollTop: number) {
+  const safeTop = Math.max(0, scrollTop);
+  savedSidebarScrollTop = safeTop;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(SIDEBAR_SCROLL_STORAGE_KEY, String(safeTop));
+  } catch {
+    // Ignorar si sessionStorage no está disponible.
+  }
+}
+
 export function AdminShell({
   title,
   subtitle,
@@ -60,6 +92,39 @@ export function AdminShell({
   const { user, token, logout } = useAdminAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
+
+  useIsomorphicLayoutEffect(() => {
+    const nav = sidebarNavRef.current;
+    if (!nav) return;
+    const saved = readSavedSidebarScrollTop();
+    if (saved !== null) {
+      nav.scrollTop = saved;
+      return;
+    }
+    const activeLink = nav.querySelector<HTMLElement>(".nav-link.is-active");
+    if (activeLink) {
+      const navRect = nav.getBoundingClientRect();
+      const linkRect = activeLink.getBoundingClientRect();
+      if (linkRect.top < navRect.top || linkRect.bottom > navRect.bottom) {
+        activeLink.scrollIntoView({ block: "nearest" });
+        writeSavedSidebarScrollTop(nav.scrollTop);
+      }
+    }
+  }, [pathname]);
+
+  function handleSidebarScroll() {
+    const nav = sidebarNavRef.current;
+    if (!nav) return;
+    writeSavedSidebarScrollTop(nav.scrollTop);
+  }
+
+  function handleNavClick() {
+    if (sidebarNavRef.current) {
+      writeSavedSidebarScrollTop(sidebarNavRef.current.scrollTop);
+    }
+    setMobileOpen(false);
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -205,7 +270,12 @@ export function AdminShell({
           </button>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Navegación administrativa">
+        <nav
+          ref={sidebarNavRef}
+          className="sidebar-nav"
+          aria-label="Navegación administrativa"
+          onScroll={handleSidebarScroll}
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -217,7 +287,7 @@ export function AdminShell({
                 key={item.href}
                 href={item.href}
                 className={`nav-link ${active ? "is-active" : ""}`}
-                onClick={() => setMobileOpen(false)}
+                onClick={handleNavClick}
               >
                 <Icon size={17} strokeWidth={1.9} />
                 <span>{item.label}</span>

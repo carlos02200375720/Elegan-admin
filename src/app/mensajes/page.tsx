@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus, RefreshCw, Search, Send, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
@@ -36,14 +36,28 @@ function formatTime(raw?: string): string {
   });
 }
 
+function sortMessagesChronologically(messages: MessageItem[]): MessageItem[] {
+  return [...messages].sort((a, b) => {
+    const aTime = a.createdAt ? Date.parse(a.createdAt) : Number.NaN;
+    const bTime = b.createdAt ? Date.parse(b.createdAt) : Number.NaN;
+    if (!Number.isNaN(aTime) && !Number.isNaN(bTime) && aTime !== bTime) {
+      return aTime - bTime;
+    }
+    const byDate = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+    return byDate || String(a.id || "").localeCompare(String(b.id || ""));
+  });
+}
+
 function MensajeAdjunto({
   message,
   token,
   onUnauthorized,
+  onMediaLoaded,
 }: {
   message: MessageItem;
   token: string;
   onUnauthorized: () => void;
+  onMediaLoaded?: () => void;
 }) {
   const [source, setSource] = useState("");
   useEffect(() => {
@@ -90,6 +104,7 @@ function MensajeAdjunto({
         controls
         preload="metadata"
         src={source}
+        onLoadedMetadata={onMediaLoaded}
         style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, borderRadius: 10 }}
       />
     );
@@ -100,6 +115,7 @@ function MensajeAdjunto({
         src={source}
         alt="Adjunto de la conversación"
         loading="lazy"
+        onLoad={onMediaLoaded}
         style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, objectFit: "contain", borderRadius: 10 }}
       />
     </a>
@@ -135,8 +151,11 @@ function MensajesInbox() {
     mediaType: "image" | "video";
   } | null>(null);
   const [error, setError] = useState("");
+  const [loadedThreadUserId, setLoadedThreadUserId] = useState("");
   const conversationBodyRef = useRef<HTMLDivElement | null>(null);
-  const lastScrolledThreadRef = useRef("");
+  const pendingScrollToBottomRef = useRef(true);
+  const shouldStickToBottomRef = useRef(true);
+  const preserveScrollSnapshotRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const lastMessageCountRef = useRef(0);
   const replyIdempotencyKeyRef = useRef("");
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -338,18 +357,23 @@ function MensajesInbox() {
     async (userId: string, silent = false) => {
       if (!token || !userId) {
         setActiveMessages([]);
+        setLoadedThreadUserId("");
         return;
       }
       if (!silent) {
         setLoadingThread(true);
         setHistoryCursor(undefined);
         setHasMoreHistory(false);
+        pendingScrollToBottomRef.current = true;
+        shouldStickToBottomRef.current = true;
+        preserveScrollSnapshotRef.current = null;
       }
       const requestId = ++threadRequestRef.current;
       try {
         const page = await listMessageHistoryPage(token, userId, undefined, handleUnauthorized);
         if (requestId !== threadRequestRef.current || selectedUserIdRef.current !== userId) return;
-        setActiveMessages(page.messages);
+        setActiveMessages(sortMessagesChronologically(page.messages));
+        setLoadedThreadUserId(userId);
         setHistoryCursor(page.nextCursor);
         setHasMoreHistory(page.hasMore);
         if (page.hasResolvedName || page.userEmail) {
@@ -388,15 +412,20 @@ function MensajesInbox() {
     try {
       const page = await listMessageHistoryPage(token, userId, cursor, handleUnauthorized);
       if (selectedUserIdRef.current !== userId) return;
+      const container = conversationBodyRef.current;
+      if (container) {
+        preserveScrollSnapshotRef.current = {
+          scrollHeight: container.scrollHeight,
+          scrollTop: container.scrollTop,
+        };
+      }
+      shouldStickToBottomRef.current = false;
       setActiveMessages((current) => {
         const byId = new Map(current.map((message) => [message.id, message]));
         for (const message of page.messages) {
           if (message.id && !byId.has(message.id)) byId.set(message.id, message);
         }
-        return Array.from(byId.values()).sort((a, b) => {
-          const byDate = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
-          return byDate || String(a.id || "").localeCompare(String(b.id || ""));
-        });
+        return sortMessagesChronologically(Array.from(byId.values()));
       });
       setHistoryCursor(page.nextCursor);
       setHasMoreHistory(page.hasMore);
@@ -473,6 +502,8 @@ function MensajesInbox() {
             : thread
         )
       );
+      pendingScrollToBottomRef.current = true;
+      shouldStickToBottomRef.current = true;
       await loadThreadDetail(selectedUserId, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo enviar la respuesta.");
@@ -494,22 +525,53 @@ function MensajesInbox() {
 
   const selectedThread = threads.find((t) => t.userId === selectedUserId);
 
-  useEffect(() => {
+  const scrollConversationToBottom = useCallback(() => {
     const container = conversationBodyRef.current;
-    if (!container || loadingThread) return;
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+  }, []);
 
-    const threadChanged = lastScrolledThreadRef.current !== selectedUserId;
-    const hasNewMessages = activeMessages.length > lastMessageCountRef.current;
-    const nearBottom =
-      container.scrollHeight - container.scrollTop - container.clientHeight < 140;
+  const handleConversationScroll = useCallback(() => {
+    const container = conversationBodyRef.current;
+    if (!container) return;
+    const distanceFromBottom =
+      container.scrollHeight - container.scrollTop - container.clientHeight;
+    shouldStickToBottomRef.current = distanceFromBottom < 120;
+  }, []);
 
-    if (threadChanged || (hasNewMessages && nearBottom)) {
-      container.scrollTop = container.scrollHeight;
+  const handleAttachmentLoaded = useCallback(() => {
+    if (shouldStickToBottomRef.current) {
+      scrollConversationToBottom();
+    }
+  }, [scrollConversationToBottom]);
+
+  useLayoutEffect(() => {
+    const container = conversationBodyRef.current;
+    if (!container || loadingThread || loadedThreadUserId !== selectedUserId) return;
+
+    const snapshot = preserveScrollSnapshotRef.current;
+    if (snapshot) {
+      preserveScrollSnapshotRef.current = null;
+      container.scrollTop = snapshot.scrollTop + (container.scrollHeight - snapshot.scrollHeight);
+      lastMessageCountRef.current = activeMessages.length;
+      return;
     }
 
-    lastScrolledThreadRef.current = selectedUserId;
+    const hasNewMessages = activeMessages.length > lastMessageCountRef.current;
+    if (pendingScrollToBottomRef.current || (hasNewMessages && shouldStickToBottomRef.current)) {
+      pendingScrollToBottomRef.current = false;
+      scrollConversationToBottom();
+      const rafId = window.requestAnimationFrame(() => {
+        if (shouldStickToBottomRef.current) {
+          scrollConversationToBottom();
+        }
+      });
+      lastMessageCountRef.current = activeMessages.length;
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
     lastMessageCountRef.current = activeMessages.length;
-  }, [selectedUserId, activeMessages.length, loadingThread]);
+  }, [selectedUserId, loadedThreadUserId, activeMessages, loadingThread, scrollConversationToBottom]);
 
   return (
     <AdminShell
@@ -620,7 +682,11 @@ function MensajesInbox() {
                 </button>
               </div>
 
-              <div className="conversation-body" ref={conversationBodyRef}>
+              <div
+                className="conversation-body"
+                ref={conversationBodyRef}
+                onScroll={handleConversationScroll}
+              >
                 {hasMoreHistory && !loadingThread && (
                   <button
                     type="button"
@@ -651,6 +717,7 @@ function MensajesInbox() {
                               message={msg}
                               token={token}
                               onUnauthorized={handleUnauthorized}
+                              onMediaLoaded={handleAttachmentLoaded}
                             />
                           </div>
                         )}

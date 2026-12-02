@@ -1469,12 +1469,42 @@ select:disabled {
 
 .conversation-head {
   flex-shrink: 0;
-  padding: 14px 20px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.conversation-head > div {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.conversation-head strong {
+  font-size: 13.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-head .muted-sm {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-head .button-secondary {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
 }
 
 .conversation-body {
