@@ -128,6 +128,10 @@ function MensajesInbox() {
   const [search, setSearch] = useState("");
   const [replyText, setReplyText] = useState("");
   const [replyFile, setReplyFile] = useState<File | null>(null);
+  const [uploadedReplyAttachment, setUploadedReplyAttachment] = useState<{
+    mediaUrl: string;
+    mediaType: "image" | "video";
+  } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const conversationBodyRef = useRef<HTMLDivElement | null>(null);
@@ -270,14 +274,15 @@ function MensajesInbox() {
     setError("");
     setNotice("");
     try {
-      let attachment: { mediaUrl: string; mediaType: "image" | "video" } | undefined;
-      if (replyFile) {
+      let attachment = uploadedReplyAttachment ?? undefined;
+      if (replyFile && !attachment) {
         const uploaded = await uploadAdminMedia(replyFile, token, handleUnauthorized, true);
         if (!uploaded.url) throw new Error("El servidor no devolvió la URL del adjunto.");
         attachment = {
           mediaUrl: uploaded.url,
           mediaType: uploaded.contentType?.toLowerCase().startsWith("video/") ? "video" : "image",
         };
+        setUploadedReplyAttachment(attachment);
       }
       if (!replyIdempotencyKeyRef.current) {
         replyIdempotencyKeyRef.current = crypto.randomUUID();
@@ -289,6 +294,7 @@ function MensajesInbox() {
       replyIdempotencyKeyRef.current = "";
       setReplyText("");
       setReplyFile(null);
+      setUploadedReplyAttachment(null);
       setNotice("Respuesta enviada.");
       await Promise.all([loadThreadDetail(selectedUserId), loadAllThreads()]);
     } catch (err) {
@@ -505,6 +511,7 @@ function MensajesInbox() {
                       accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                       onChange={(e) => {
                         setReplyFile(e.target.files?.[0] ?? null);
+                        setUploadedReplyAttachment(null);
                         replyIdempotencyKeyRef.current = "";
                       }}
                     />
@@ -512,7 +519,11 @@ function MensajesInbox() {
                   {replyFile && (
                     <div className="muted-sm">
                       {replyFile.name}
-                      <button type="button" className="button-secondary" onClick={() => setReplyFile(null)}>
+                      <button type="button" className="button-secondary" onClick={() => {
+                          setReplyFile(null);
+                          setUploadedReplyAttachment(null);
+                          replyIdempotencyKeyRef.current = "";
+                        }}>
                         Quitar archivo
                       </button>
                     </div>
