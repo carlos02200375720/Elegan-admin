@@ -9,6 +9,7 @@ import { subscribeRealtime } from "@/lib/realtime-events";
 import {
   listMessages,
   listMessageConversationsPage,
+  listMessageHistoryPage,
   MessageItem,
   MessageThread,
   replyToClientMessage,
@@ -118,6 +119,9 @@ function MensajesInbox() {
   const listRequestRef = useRef(0);
   selectedUserIdRef.current = selectedUserId;
   const [activeMessages, setActiveMessages] = useState<MessageItem[]>([]);
+  const [historyCursor, setHistoryCursor] = useState<string | undefined>();
+  const [hasMoreHistory, setHasMoreHistory] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [loadingMoreThreads, setLoadingMoreThreads] = useState(false);
@@ -194,15 +198,11 @@ function MensajesInbox() {
       if (!silent) setLoadingThread(true);
       const requestId = ++threadRequestRef.current;
       try {
-        const result = await listMessages(token, userId, handleUnauthorized);
+        const page = await listMessageHistoryPage(token, userId, undefined, handleUnauthorized);
         if (requestId !== threadRequestRef.current || selectedUserIdRef.current !== userId) return;
-        const match = result.find((t) => t.userId === userId) ?? result[0];
-        if (match) {
-          setActiveMessages(match.messages);
-        } else {
-          const fallback = threadsRef.current.find((t) => t.userId === userId);
-          setActiveMessages(fallback?.messages ?? []);
-        }
+        setActiveMessages(page.messages);
+        setHistoryCursor(page.nextCursor);
+        setHasMoreHistory(page.hasMore);
       } catch (err) {
         if (requestId === threadRequestRef.current && selectedUserIdRef.current === userId) {
           setError(
@@ -217,6 +217,32 @@ function MensajesInbox() {
     },
     [token, handleUnauthorized]
   );
+
+  const loadOlderMessages = useCallback(async () => {
+    const userId = selectedUserIdRef.current;
+    const cursor = historyCursor;
+    if (!token || !userId || !cursor || loadingOlderMessages) return;
+    setLoadingOlderMessages(true);
+    try {
+      const page = await listMessageHistoryPage(token, userId, cursor, handleUnauthorized);
+      if (selectedUserIdRef.current !== userId) return;
+      setActiveMessages((current) => {
+        const byId = new Map(current.map((message) => [message.id, message]));
+        for (const message of page.messages) {
+          if (message.id && !byId.has(message.id)) byId.set(message.id, message);
+        }
+        return Array.from(byId.values()).sort((a, b) =>
+          String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
+        );
+      });
+      setHistoryCursor(page.nextCursor);
+      setHasMoreHistory(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar mensajes anteriores.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  }, [token, historyCursor, loadingOlderMessages, handleUnauthorized]);
 
   useEffect(() => {
     void loadAllThreads();
@@ -423,6 +449,17 @@ function MensajesInbox() {
               </div>
 
               <div className="conversation-body" ref={conversationBodyRef}>
+                {hasMoreHistory && !loadingThread && (
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={loadingOlderMessages}
+                    onClick={() => void loadOlderMessages()}
+                    style={{ margin: "0 auto 12px", display: "block" }}
+                  >
+                    {loadingOlderMessages ? "Cargando..." : "Cargar mensajes anteriores"}
+                  </button>
+                )}
                 {loadingThread ? (
                   <p className="muted">Cargando conversación...</p>
                 ) : activeMessages.length === 0 ? (
