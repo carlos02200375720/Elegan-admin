@@ -2,7 +2,7 @@
 
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { RefreshCw, Search, Send } from "lucide-react";
+import { Plus, RefreshCw, Search, Send, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { subscribeRealtime } from "@/lib/realtime-events";
@@ -134,11 +134,12 @@ function MensajesInbox() {
     mediaType: "image" | "video";
   } | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const conversationBodyRef = useRef<HTMLDivElement | null>(null);
   const lastScrolledThreadRef = useRef("");
   const lastMessageCountRef = useRef(0);
   const replyIdempotencyKeyRef = useRef("");
+  const replyFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastLocalReplyAtRef = useRef(0);
 
   const loadAllThreads = useCallback(async (silent = false) => {
     if (!token) return;
@@ -150,7 +151,12 @@ function MensajesInbox() {
     try {
       const page = await listMessageConversationsPage(token, undefined, handleUnauthorized);
       if (requestId !== listRequestRef.current) return;
-      setThreads(page.threads);
+      setThreads((current) => {
+        if (!silent || current.length === 0) return page.threads;
+        const incomingIds = new Set(page.threads.map((thread) => thread.userId));
+        const extraLoaded = current.filter((thread) => !incomingIds.has(thread.userId));
+        return [...page.threads, ...extraLoaded];
+      });
       setNextThreadsCursor(page.nextCursor);
       setHasMoreThreads(page.hasMore);
       setSelectedUserId((current) => {
@@ -193,10 +199,12 @@ function MensajesInbox() {
         setActiveMessages([]);
         return;
       }
-      if (!silent) setLoadingThread(true);
+      if (!silent) {
+        setLoadingThread(true);
+        setHistoryCursor(undefined);
+        setHasMoreHistory(false);
+      }
       const requestId = ++threadRequestRef.current;
-      setHistoryCursor(undefined);
-      setHasMoreHistory(false);
       try {
         const page = await listMessageHistoryPage(token, userId, undefined, handleUnauthorized);
         if (requestId !== threadRequestRef.current || selectedUserIdRef.current !== userId) return;
@@ -260,7 +268,9 @@ function MensajesInbox() {
   useEffect(() => {
     if (!token) return;
     return subscribeRealtime(["supportMessages"], () => {
-      void loadAllThreads(true);
+      if (Date.now() - lastLocalReplyAtRef.current > 2500) {
+        void loadAllThreads(true);
+      }
       const currentUserId = selectedUserIdRef.current;
       if (currentUserId) void loadThreadDetail(currentUserId, true);
     });
@@ -274,7 +284,6 @@ function MensajesInbox() {
 
     setSending(true);
     setError("");
-    setNotice("");
     try {
       let attachment = uploadedReplyAttachment ?? undefined;
       if (replyFile && !attachment) {
@@ -289,16 +298,28 @@ function MensajesInbox() {
       if (!replyIdempotencyKeyRef.current) {
         replyIdempotencyKeyRef.current = crypto.randomUUID();
       }
+      lastLocalReplyAtRef.current = Date.now();
       await replyToClientMessage(
         selectedUserId, text, token, handleUnauthorized, attachment,
         replyIdempotencyKeyRef.current
       );
+      lastLocalReplyAtRef.current = Date.now();
       replyIdempotencyKeyRef.current = "";
       setReplyText("");
       setReplyFile(null);
       setUploadedReplyAttachment(null);
-      setNotice("Respuesta enviada.");
-      await Promise.all([loadThreadDetail(selectedUserId), loadAllThreads()]);
+      if (replyFileInputRef.current) replyFileInputRef.current.value = "";
+      const previewText =
+        text || (attachment?.mediaType === "video" ? "Vídeo adjunto" : "Imagen adjunta");
+      const nowIso = new Date().toISOString();
+      setThreads((current) =>
+        current.map((thread) =>
+          thread.userId === selectedUserId
+            ? { ...thread, lastText: previewText, lastAt: nowIso }
+            : thread
+        )
+      );
+      await loadThreadDetail(selectedUserId, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo enviar la respuesta.");
     } finally {
@@ -339,7 +360,6 @@ function MensajesInbox() {
   return (
     <AdminShell
       title="Mensajes"
-      subtitle="Consulta las conversaciones enviadas por los clientes desde la tienda y responde directamente."
       fixedHeight
       actions={
         <button
@@ -356,11 +376,6 @@ function MensajesInbox() {
       {error && (
         <p className="message error" role="alert">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p className="message success" role="status">
-          {notice}
         </p>
       )}
 
@@ -496,40 +511,55 @@ function MensajesInbox() {
               </div>
 
               <form className="msg-composer" onSubmit={handleSendReply}>
-                <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 0 }}>
-                  <textarea
-                    value={replyText}
-                    onChange={(e) => {
-                      setReplyText(e.target.value);
-                      replyIdempotencyKeyRef.current = "";
-                    }}
-                    placeholder="Escribe tu respuesta para el cliente..."
-                    aria-label="Responder mensaje"
-                  />
-                  <label className="muted-sm">
-                    Adjuntar evidencia (imagen o vídeo)
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                      onChange={(e) => {
-                        setReplyFile(e.target.files?.[0] ?? null);
-                        setUploadedReplyAttachment(null);
-                        replyIdempotencyKeyRef.current = "";
-                      }}
-                    />
-                  </label>
+                <div className="msg-composer-main">
                   {replyFile && (
-                    <div className="muted-sm">
-                      {replyFile.name}
-                      <button type="button" className="button-secondary" onClick={() => {
+                    <div className="msg-attach-chip">
+                      <span>{replyFile.name}</span>
+                      <button
+                        type="button"
+                        className="msg-attach-remove"
+                        aria-label="Quitar archivo adjunto"
+                        onClick={() => {
                           setReplyFile(null);
                           setUploadedReplyAttachment(null);
                           replyIdempotencyKeyRef.current = "";
-                        }}>
-                        Quitar archivo
+                          if (replyFileInputRef.current) replyFileInputRef.current.value = "";
+                        }}
+                      >
+                        <X size={13} />
                       </button>
                     </div>
                   )}
+                  <div className="msg-composer-field">
+                    <label
+                      className="msg-attach-trigger"
+                      title="Adjuntar imagen o vídeo"
+                      aria-label="Adjuntar imagen o vídeo"
+                    >
+                      <Plus size={16} />
+                      <input
+                        ref={replyFileInputRef}
+                        type="file"
+                        className="msg-attach-input"
+                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                        onChange={(e) => {
+                          setReplyFile(e.target.files?.[0] ?? null);
+                          setUploadedReplyAttachment(null);
+                          replyIdempotencyKeyRef.current = "";
+                        }}
+                      />
+                    </label>
+                    <textarea
+                      rows={1}
+                      value={replyText}
+                      onChange={(e) => {
+                        setReplyText(e.target.value);
+                        replyIdempotencyKeyRef.current = "";
+                      }}
+                      placeholder="Escribe tu respuesta para el cliente..."
+                      aria-label="Responder mensaje"
+                    />
+                  </div>
                 </div>
                 <button
                   type="submit"
