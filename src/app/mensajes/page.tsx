@@ -362,7 +362,10 @@ function MensajesInbox() {
                 <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 0 }}>
                   <textarea
                     value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
+                    onChange={(e) => {
+                      setReplyText(e.target.value);
+                      replyIdempotencyKeyRef.current = "";
+                    }}
                     placeholder="Escribe tu respuesta para el cliente..."
                     aria-label="Responder mensaje"
                   />
@@ -371,7 +374,10 @@ function MensajesInbox() {
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                      onChange={(e) => setReplyFile(e.target.files?.[0] ?? null)}
+                      onChange={(e) => {
+                        setReplyFile(e.target.files?.[0] ?? null);
+                        replyIdempotencyKeyRef.current = "";
+                      }}
                     />
                   </label>
                   {replyFile && (
