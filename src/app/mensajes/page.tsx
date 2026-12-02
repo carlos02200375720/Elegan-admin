@@ -7,7 +7,6 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { subscribeRealtime } from "@/lib/realtime-events";
 import {
-  listMessages,
   listMessageConversationsPage,
   listMessageHistoryPage,
   MessageItem,
@@ -112,7 +111,6 @@ function MensajesInbox() {
   const { token, handleUnauthorized } = useAdminAuth();
 
   const [threads, setThreads] = useState<MessageThread[]>([]);
-  const threadsRef = useRef<MessageThread[]>([]);
   const [selectedUserId, setSelectedUserId] = useState(initialUserId);
   const selectedUserIdRef = useRef(initialUserId);
   const threadRequestRef = useRef(0);
@@ -137,10 +135,6 @@ function MensajesInbox() {
   const lastScrolledThreadRef = useRef("");
   const lastMessageCountRef = useRef(0);
   const replyIdempotencyKeyRef = useRef("");
-
-  useEffect(() => {
-    threadsRef.current = threads;
-  }, [threads]);
 
   const loadAllThreads = useCallback(async (silent = false) => {
     if (!token) return;
