@@ -10,7 +10,6 @@ import {
   listMessageConversationsPage,
   listMessageHistoryPage,
   MessageItem,
-  MessageThread,
   replyToClientMessage,
   uploadAdminMedia,
   resolveAdminMessageMediaUrl,
@@ -191,6 +190,8 @@ function MensajesInbox() {
       }
       if (!silent) setLoadingThread(true);
       const requestId = ++threadRequestRef.current;
+      setHistoryCursor(undefined);
+      setHasMoreHistory(false);
       try {
         const page = await listMessageHistoryPage(token, userId, undefined, handleUnauthorized);
         if (requestId !== threadRequestRef.current || selectedUserIdRef.current !== userId) return;
