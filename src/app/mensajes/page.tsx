@@ -13,6 +13,7 @@ import {
   MessageThread,
   replyToClientMessage,
   uploadAdminMedia,
+  resolveAdminMessageMediaUrl,
 } from "@/lib/admin-api";
 
 function isFromAdmin(msg: MessageItem): boolean {
@@ -180,7 +181,7 @@ function MensajesInbox() {
     try {
       let attachment: { mediaUrl: string; mediaType: "image" | "video" } | undefined;
       if (replyFile) {
-        const uploaded = await uploadAdminMedia(replyFile, token, handleUnauthorized);
+        const uploaded = await uploadAdminMedia(replyFile, token, handleUnauthorized, true);
         if (!uploaded.url) throw new Error("El servidor no devolvió la URL del adjunto.");
         attachment = {
           mediaUrl: uploaded.url,
@@ -371,11 +372,11 @@ function MensajesInbox() {
                               <video
                                 controls
                                 preload="metadata"
-                                src={String(msg.mediaUrl)}
+                                src={resolveAdminMessageMediaUrl(String(msg.mediaUrl))}
                                 style={{ display: "block", maxWidth: "min(100%, 360px)", maxHeight: 320, borderRadius: 10 }}
                               />
                             ) : (
-                              <a href={String(msg.mediaUrl)} target="_blank" rel="noreferrer">
+                              <a href={resolveAdminMessageMediaUrl(String(msg.mediaUrl))} target="_blank" rel="noreferrer">
                                 <img
                                   src={String(msg.mediaUrl)}
                                   alt="Adjunto de la conversación"
