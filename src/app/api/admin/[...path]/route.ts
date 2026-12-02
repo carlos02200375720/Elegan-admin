@@ -141,6 +141,13 @@ async function proxyRequest(
       ) {
         nextUrl.protocol = "https:";
       }
+      // El token del administrador solo puede viajar al origen del backend.
+      // Algunos endpoints redirigen a almacenamiento externo para descargar archivos;
+      // nunca reenviar credenciales de administrador a ese segundo origen.
+      if (nextUrl.origin !== new URL(base).origin) {
+        forwardHeaders.delete("authorization");
+      }
+
       targetUrl = nextUrl.toString();
 
       if (upstreamResponse.status === 303) {
