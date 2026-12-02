@@ -102,9 +102,32 @@ export function AdminShell({
           if (payload.type === "connected") {
             retryDelay = 1000;
             // Una reconexión puede haber perdido eventos mientras el cliente estaba offline.
-            window.dispatchEvent(new CustomEvent("elegan:realtime", {
-              detail: { type: "data_changed", collection: "supportMessages", operation: "resync" },
-            }));
+            // Recupera todas las áreas después de la conexión inicial o de una
+            // reconexión: durante una caída del socket pudieron perderse cambios.
+            [
+              "products",
+              "store_categories",
+              "announcements",
+              "legal_documents",
+              "orders",
+              "cart",
+              "supportMessages",
+              "comments",
+              "likes",
+              "guardadas",
+              "publication_shares",
+              "coupons",
+              "bank_accounts",
+              "cash_on_delivery",
+              "user_presence",
+              "blocked_users",
+              "comment_reports",
+              "usuarios",
+            ].forEach((collection) => {
+              window.dispatchEvent(new CustomEvent("elegan:realtime", {
+                detail: { type: "data_changed", collection, operation: "resync" },
+              }));
+            });
           } else if (payload.type === "data_changed" && typeof payload.collection === "string") {
             window.dispatchEvent(new CustomEvent("elegan:realtime", { detail: payload }));
           }
