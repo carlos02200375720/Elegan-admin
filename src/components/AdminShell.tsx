@@ -101,9 +101,9 @@ export function AdminShell({
           const payload = JSON.parse(String(event.data));
           if (payload.type === "connected") {
             retryDelay = 1000;
-            // Una reconexión puede haber perdido eventos mientras el cliente estaba offline.
-            // Recupera todas las áreas después de la conexión inicial o de una
-            // reconexión: durante una caída del socket pudieron perderse cambios.
+          } else if (payload.type === "resync_required") {
+            // El Change Stream se recuperó; recarga las áreas activas para
+            // cubrir el intervalo en que MongoDB no estaba emitiendo eventos.
             [
               "products",
               "store_categories",
