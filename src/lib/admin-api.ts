@@ -290,6 +290,7 @@ export type MessageThread = {
   userId: string;
   userName: string;
   userEmail?: string;
+  hasResolvedName?: boolean;
   lastText: string;
   lastAt?: string;
   messages: MessageItem[];
@@ -933,25 +934,35 @@ function isMessageFromAdminRaw(entry: Record<string, unknown>): boolean {
     return true;
   }
   const role = String(entry.senderRole ?? entry.sender_role ?? entry.sender ?? entry.role ?? "").toLowerCase();
-  return role === "admin" || role === "administrador" || role === "staff";
+  return role === "admin" || role === "administrador" || role === "staff" || role === "support";
 }
 
 function extractNameFromObject(obj: Record<string, unknown>): string {
   const direct = pickNonEmptyString([
     obj.userName,
     obj.user_name,
+    obj.username,
     obj.customerName,
     obj.customer_name,
     obj.clientName,
     obj.client_name,
+    obj.clienteNombre,
+    obj.cliente_nombre,
+    obj.usuarioNombre,
+    obj.usuario_nombre,
+    obj.nombreUsuario,
+    obj.nombre_usuario,
     obj.senderName,
     obj.sender_name,
+    obj.authorName,
+    obj.author_name,
     obj.fullName,
     obj.full_name,
     obj.displayName,
     obj.display_name,
     obj.nombreCompleto,
     obj.nombre_completo,
+    obj.nombres,
     obj.nombre,
     obj.name,
   ]);
@@ -962,7 +973,7 @@ function extractNameFromObject(obj: Record<string, unknown>): string {
   const combined = [first, last].filter(Boolean).join(" ").trim();
   if (combined) return combined;
 
-  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "sender", "profile"]) {
+  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "sender", "profile", "account", "cuenta"]) {
     const nested = obj[nestedKey];
     if (nested && typeof nested === "object" && !Array.isArray(nested)) {
       const nestedName = extractNameFromObject(nested as Record<string, unknown>);
@@ -987,7 +998,7 @@ function extractEmailFromObject(obj: Record<string, unknown>): string {
   ]);
   if (direct) return direct;
 
-  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "sender", "profile"]) {
+  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "sender", "profile", "account", "cuenta"]) {
     const nested = obj[nestedKey];
     if (nested && typeof nested === "object" && !Array.isArray(nested)) {
       const nestedEmail = extractEmailFromObject(nested as Record<string, unknown>);
@@ -997,8 +1008,125 @@ function extractEmailFromObject(obj: Record<string, unknown>): string {
   return "";
 }
 
+function extractClientNameFromAdminMessage(obj: Record<string, unknown>): string {
+  const direct = pickNonEmptyString([
+    obj.userName,
+    obj.user_name,
+    obj.username,
+    obj.customerName,
+    obj.customer_name,
+    obj.clientName,
+    obj.client_name,
+    obj.clienteNombre,
+    obj.cliente_nombre,
+    obj.usuarioNombre,
+    obj.usuario_nombre,
+    obj.nombreUsuario,
+    obj.nombre_usuario,
+    obj.recipientName,
+    obj.recipient_name,
+  ]);
+  if (direct) return direct;
+
+  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "recipient", "targetUser"]) {
+    const nested = obj[nestedKey];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      const nestedName = extractNameFromObject(nested as Record<string, unknown>);
+      if (nestedName) return nestedName;
+    }
+  }
+  return "";
+}
+
+function extractClientEmailFromAdminMessage(obj: Record<string, unknown>): string {
+  const direct = pickNonEmptyString([
+    obj.userEmail,
+    obj.user_email,
+    obj.customerEmail,
+    obj.customer_email,
+    obj.clientEmail,
+    obj.client_email,
+    obj.recipientEmail,
+    obj.recipient_email,
+  ]);
+  if (direct) return direct;
+
+  for (const nestedKey of ["user", "customer", "client", "usuario", "cliente", "recipient", "targetUser"]) {
+    const nested = obj[nestedKey];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      const nestedEmail = extractEmailFromObject(nested as Record<string, unknown>);
+      if (nestedEmail) return nestedEmail;
+    }
+  }
+  return "";
+}
+
+function buildTopLevelUserLookup(raw: unknown): Map<string, { name?: string; email?: string }> {
+  const lookup = new Map<string, { name?: string; email?: string }>();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return lookup;
+  const record = raw as Record<string, unknown>;
+  for (const key of ["users", "usuarios", "customers", "clients", "profiles"]) {
+    const bucket = record[key];
+    if (Array.isArray(bucket)) {
+      for (const item of bucket) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const userObj = item as Record<string, unknown>;
+        const uid = String(userObj.id ?? userObj._id ?? userObj.userId ?? userObj.user_id ?? "");
+        if (!uid) continue;
+        const name = extractNameFromObject(userObj);
+        const email = extractEmailFromObject(userObj);
+        if (name || email) lookup.set(uid, { name: name || undefined, email: email || undefined });
+      }
+    } else if (bucket && typeof bucket === "object") {
+      for (const [uid, value] of Object.entries(bucket as Record<string, unknown>)) {
+        if (!uid || !value || typeof value !== "object" || Array.isArray(value)) continue;
+        const userObj = value as Record<string, unknown>;
+        const name = extractNameFromObject(userObj);
+        const email = extractEmailFromObject(userObj);
+        if (name || email) lookup.set(uid, { name: name || undefined, email: email || undefined });
+      }
+    }
+  }
+  return lookup;
+}
+
+function isPlaceholderClientName(value: string, uid?: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return true;
+  if (
+    normalized === "cliente" ||
+    normalized === "usuario" ||
+    normalized === "user" ||
+    normalized === "client"
+  ) {
+    return true;
+  }
+  if (uid) {
+    const uidLower = uid.trim().toLowerCase();
+    if (
+      normalized === uidLower ||
+      normalized === `cliente ${uidLower}` ||
+      normalized === `cliente ${uidLower.slice(0, 8)}` ||
+      normalized === `usuario ${uidLower}` ||
+      normalized === `usuario ${uidLower.slice(0, 8)}`
+    ) {
+      return true;
+    }
+  }
+  return (
+    /^cliente\s+[a-f0-9-]{6,}$/i.test(normalized) ||
+    /^usuario\s+[a-f0-9-]{6,}$/i.test(normalized)
+  );
+}
+
+function cleanResolvedName(value: string, uid: string): string {
+  const trimmed = value.trim();
+  return isPlaceholderClientName(trimmed, uid) ? "" : trimmed;
+}
+
 export function normalizeMessageThreads(raw: unknown): MessageThread[] {
   const rawList = unwrapItems<Record<string, unknown>>(raw, ["messages", "conversations", "threads"]);
+  const userLookup = buildTopLevelUserLookup(raw);
   const map = new Map<string, MessageThread>();
   const hasRealName = new Set<string>();
 
@@ -1022,14 +1150,21 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
       })) as MessageItem[];
       const last = msgs[msgs.length - 1];
 
-      let resolvedName = extractNameFromObject(entry);
-      let resolvedEmail = extractEmailFromObject(entry);
+      const lookupEntry = userLookup.get(uid);
+      let resolvedName =
+        cleanResolvedName(extractNameFromObject(entry), uid) ||
+        cleanResolvedName(lookupEntry?.name ?? "", uid);
+      let resolvedEmail = extractEmailFromObject(entry) || lookupEntry?.email || "";
 
       if (!resolvedName || !resolvedEmail) {
         for (const msg of rawMsgs) {
-          if (isMessageFromAdminRaw(msg)) continue;
-          if (!resolvedName) resolvedName = extractNameFromObject(msg);
-          if (!resolvedEmail) resolvedEmail = extractEmailFromObject(msg);
+          if (isMessageFromAdminRaw(msg)) {
+            if (!resolvedName) resolvedName = cleanResolvedName(extractClientNameFromAdminMessage(msg), uid);
+            if (!resolvedEmail) resolvedEmail = extractClientEmailFromAdminMessage(msg);
+          } else {
+            if (!resolvedName) resolvedName = cleanResolvedName(extractNameFromObject(msg), uid);
+            if (!resolvedEmail) resolvedEmail = extractEmailFromObject(msg);
+          }
           if (resolvedName && resolvedEmail) break;
         }
       }
@@ -1040,6 +1175,7 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
         userId: uid,
         userName: resolvedName || resolvedEmail || `Cliente ${uid.slice(0, 8)}`,
         userEmail: resolvedEmail || undefined,
+        hasResolvedName: Boolean(resolvedName),
         lastText: String(entry.lastMessage ?? entry.last_message ?? last?.text ?? ""),
         lastAt:
           typeof entry.updatedAt === "string"
@@ -1070,26 +1206,16 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
     };
 
     const fromAdmin = isMessageFromAdminRaw(entry);
-    const entryName = fromAdmin
-      ? pickNonEmptyString([
-          entry.userName,
-          entry.user_name,
-          entry.customerName,
-          entry.customer_name,
-          entry.clientName,
-          entry.client_name,
-        ])
-      : extractNameFromObject(entry);
-    const entryEmail = fromAdmin
-      ? pickNonEmptyString([
-          entry.userEmail,
-          entry.user_email,
-          entry.customerEmail,
-          entry.customer_email,
-          entry.clientEmail,
-          entry.client_email,
-        ])
-      : extractEmailFromObject(entry);
+    const lookupEntry = userLookup.get(uid);
+    const entryName =
+      cleanResolvedName(
+        fromAdmin ? extractClientNameFromAdminMessage(entry) : extractNameFromObject(entry),
+        uid
+      ) || cleanResolvedName(lookupEntry?.name ?? "", uid);
+    const entryEmail =
+      (fromAdmin ? extractClientEmailFromAdminMessage(entry) : extractEmailFromObject(entry)) ||
+      lookupEntry?.email ||
+      "";
 
     const existing = map.get(uid);
     if (existing) {
@@ -1101,6 +1227,7 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
       }
       if (entryName && !hasRealName.has(uid)) {
         existing.userName = entryName;
+        existing.hasResolvedName = true;
         hasRealName.add(uid);
       } else if (entryEmail && !hasRealName.has(uid) && existing.userName.startsWith("Cliente ")) {
         existing.userName = entryEmail;
@@ -1111,6 +1238,7 @@ export function normalizeMessageThreads(raw: unknown): MessageThread[] {
         userId: uid,
         userName: entryName || entryEmail || `Cliente ${uid.slice(0, 8)}`,
         userEmail: entryEmail || undefined,
+        hasResolvedName: Boolean(entryName),
         lastText: item.text,
         lastAt: item.createdAt,
         messages: [item],
@@ -1148,6 +1276,9 @@ export async function listMessageConversationsPage(
 
 export type MessageHistoryPage = {
   messages: MessageItem[];
+  userName?: string;
+  userEmail?: string;
+  hasResolvedName?: boolean;
   nextCursor?: string;
   hasMore: boolean;
 };
@@ -1168,6 +1299,9 @@ export async function listMessageHistoryPage(
   const thread = normalizeMessageThreads(data).find((item) => item.userId === userId);
   return {
     messages: thread?.messages ?? [],
+    userName: thread?.userName,
+    userEmail: thread?.userEmail,
+    hasResolvedName: thread?.hasResolvedName,
     nextCursor: typeof record.nextCursor === "string" ? record.nextCursor : undefined,
     hasMore: record.hasMore === true,
   };

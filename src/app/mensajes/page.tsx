@@ -9,6 +9,7 @@ import { subscribeRealtime } from "@/lib/realtime-events";
 import {
   listMessageConversationsPage,
   listMessageHistoryPage,
+  listOrders,
   MessageItem,
   MessageThread,
   replyToClientMessage,
@@ -140,6 +141,136 @@ function MensajesInbox() {
   const replyIdempotencyKeyRef = useRef("");
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
   const lastLocalReplyAtRef = useRef(0);
+  const customerDirectoryRef = useRef<Map<string, { name?: string; email?: string }>>(new Map());
+  const ordersLookupStartedRef = useRef(false);
+  const historyNameLookupTriedRef = useRef<Set<string>>(new Set());
+
+  const persistCustomerDirectory = useCallback(() => {
+    try {
+      const obj: Record<string, { name?: string; email?: string }> = {};
+      customerDirectoryRef.current.forEach((value, key) => {
+        if (value.name || value.email) obj[key] = value;
+      });
+      window.localStorage.setItem("elegan_admin_client_names_v1", JSON.stringify(obj));
+    } catch {
+      // Ignorar si el navegador restringe localStorage.
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("elegan_admin_client_names_v1");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<string, { name?: string; email?: string }>;
+      if (parsed && typeof parsed === "object") {
+        for (const [uid, entry] of Object.entries(parsed)) {
+          if (uid && entry && (entry.name || entry.email)) {
+            customerDirectoryRef.current.set(uid, {
+              name: typeof entry.name === "string" ? entry.name : undefined,
+              email: typeof entry.email === "string" ? entry.email : undefined,
+            });
+          }
+        }
+      }
+    } catch {
+      // Ignorar errores de caché local.
+    }
+  }, []);
+
+  const applyDirectoryToThread = useCallback((thread: MessageThread): MessageThread => {
+    const known = customerDirectoryRef.current.get(thread.userId);
+    if (thread.hasResolvedName) {
+      if (known?.name !== thread.userName || (thread.userEmail && known?.email !== thread.userEmail)) {
+        customerDirectoryRef.current.set(thread.userId, {
+          name: thread.userName,
+          email: thread.userEmail ?? known?.email,
+        });
+        persistCustomerDirectory();
+      }
+      return thread;
+    }
+    if (!known) return thread;
+    const resolvedName = known.name || thread.userEmail || known.email;
+    const resolvedEmail = thread.userEmail || known.email;
+    return {
+      ...thread,
+      userName: resolvedName || thread.userName,
+      userEmail: resolvedEmail,
+      hasResolvedName: Boolean(known.name),
+    };
+  }, [persistCustomerDirectory]);
+
+  const resolveMissingNamesFromHistory = useCallback(
+    async (candidateThreads: MessageThread[]) => {
+      if (!token) return;
+      const pendingIds = candidateThreads
+        .filter((thread) => !thread.hasResolvedName && !historyNameLookupTriedRef.current.has(thread.userId))
+        .map((thread) => thread.userId);
+      if (pendingIds.length === 0) return;
+      for (const uid of pendingIds) {
+        historyNameLookupTriedRef.current.add(uid);
+      }
+
+      const concurrency = 4;
+      for (let i = 0; i < pendingIds.length; i += concurrency) {
+        const batch = pendingIds.slice(i, i + concurrency);
+        const results = await Promise.allSettled(
+          batch.map(async (uid) => {
+            const page = await listMessageHistoryPage(token, uid, undefined, handleUnauthorized);
+            return { uid, page };
+          })
+        );
+        let updated = false;
+        for (const res of results) {
+          if (res.status !== "fulfilled") continue;
+          const { uid, page } = res.value;
+          if (!page.hasResolvedName && !page.userEmail) continue;
+          const prev = customerDirectoryRef.current.get(uid);
+          const nextName = page.hasResolvedName ? page.userName : prev?.name;
+          const nextEmail = page.userEmail || prev?.email;
+          if (nextName !== prev?.name || nextEmail !== prev?.email) {
+            customerDirectoryRef.current.set(uid, { name: nextName, email: nextEmail });
+            updated = true;
+          }
+        }
+        if (updated) {
+          persistCustomerDirectory();
+          setThreads((current) => current.map(applyDirectoryToThread));
+        }
+      }
+    },
+    [token, handleUnauthorized, applyDirectoryToThread, persistCustomerDirectory]
+  );
+
+  const ensureOrdersCustomerDirectory = useCallback(async () => {
+    if (!token || ordersLookupStartedRef.current) return;
+    ordersLookupStartedRef.current = true;
+    try {
+      const orders = await listOrders(token, handleUnauthorized);
+      let updated = false;
+      for (const order of orders) {
+        const uid = typeof order.userId === "string" ? order.userId.trim() : "";
+        if (!uid) continue;
+        const name = typeof order.customerName === "string" ? order.customerName.trim() : "";
+        const email = typeof order.customerEmail === "string" ? order.customerEmail.trim() : "";
+        if (!name && !email) continue;
+        const prev = customerDirectoryRef.current.get(uid);
+        if (!prev?.name && name) {
+          customerDirectoryRef.current.set(uid, { name, email: email || prev?.email });
+          updated = true;
+        } else if (!prev?.email && email) {
+          customerDirectoryRef.current.set(uid, { name: prev?.name, email });
+          updated = true;
+        }
+      }
+      if (updated) {
+        persistCustomerDirectory();
+        setThreads((current) => current.map(applyDirectoryToThread));
+      }
+    } catch {
+      // Si no se pueden consultar las órdenes, mantener los datos actuales sin mostrar error.
+    }
+  }, [token, handleUnauthorized, applyDirectoryToThread, persistCustomerDirectory]);
 
   const loadAllThreads = useCallback(async (silent = false) => {
     if (!token) return;
@@ -151,18 +282,23 @@ function MensajesInbox() {
     try {
       const page = await listMessageConversationsPage(token, undefined, handleUnauthorized);
       if (requestId !== listRequestRef.current) return;
+      const enriched = page.threads.map(applyDirectoryToThread);
       setThreads((current) => {
-        if (!silent || current.length === 0) return page.threads;
-        const incomingIds = new Set(page.threads.map((thread) => thread.userId));
+        if (!silent || current.length === 0) return enriched;
+        const incomingIds = new Set(enriched.map((thread) => thread.userId));
         const extraLoaded = current.filter((thread) => !incomingIds.has(thread.userId));
-        return [...page.threads, ...extraLoaded];
+        return [...enriched, ...extraLoaded];
       });
       setNextThreadsCursor(page.nextCursor);
       setHasMoreThreads(page.hasMore);
       setSelectedUserId((current) => {
         if (current) return current;
-        return page.threads[0]?.userId ?? "";
+        return enriched[0]?.userId ?? "";
       });
+      if (enriched.some((thread) => !thread.hasResolvedName)) {
+        void resolveMissingNamesFromHistory(enriched);
+        void ensureOrdersCustomerDirectory();
+      }
     } catch (err) {
       if (requestId === listRequestRef.current) {
         setError(err instanceof Error ? err.message : "Error al cargar los mensajes.");
@@ -170,28 +306,33 @@ function MensajesInbox() {
     } finally {
       if (requestId === listRequestRef.current) setLoadingList(false);
     }
-  }, [token, handleUnauthorized]);
+  }, [token, handleUnauthorized, applyDirectoryToThread, ensureOrdersCustomerDirectory, resolveMissingNamesFromHistory]);
 
   const loadMoreThreads = useCallback(async () => {
     if (!token || !nextThreadsCursor || loadingMoreThreads) return;
     setLoadingMoreThreads(true);
     try {
       const page = await listMessageConversationsPage(token, nextThreadsCursor, handleUnauthorized);
+      const enriched = page.threads.map(applyDirectoryToThread);
       setThreads((current) => {
         const byUser = new Map(current.map((thread) => [thread.userId, thread]));
-        for (const thread of page.threads) {
+        for (const thread of enriched) {
           if (!byUser.has(thread.userId)) byUser.set(thread.userId, thread);
         }
         return Array.from(byUser.values());
       });
       setNextThreadsCursor(page.nextCursor);
       setHasMoreThreads(page.hasMore);
+      if (enriched.some((thread) => !thread.hasResolvedName)) {
+        void resolveMissingNamesFromHistory(enriched);
+        void ensureOrdersCustomerDirectory();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar más conversaciones.");
     } finally {
       setLoadingMoreThreads(false);
     }
-  }, [token, nextThreadsCursor, loadingMoreThreads, handleUnauthorized]);
+  }, [token, nextThreadsCursor, loadingMoreThreads, handleUnauthorized, applyDirectoryToThread, ensureOrdersCustomerDirectory, resolveMissingNamesFromHistory]);
 
   const loadThreadDetail = useCallback(
     async (userId: string, silent = false) => {
@@ -211,6 +352,19 @@ function MensajesInbox() {
         setActiveMessages(page.messages);
         setHistoryCursor(page.nextCursor);
         setHasMoreHistory(page.hasMore);
+        if (page.hasResolvedName || page.userEmail) {
+          const prev = customerDirectoryRef.current.get(userId);
+          customerDirectoryRef.current.set(userId, {
+            name: page.hasResolvedName ? page.userName : prev?.name,
+            email: page.userEmail || prev?.email,
+          });
+          persistCustomerDirectory();
+          setThreads((current) =>
+            current.map((thread) =>
+              thread.userId === userId ? applyDirectoryToThread(thread) : thread
+            )
+          );
+        }
       } catch (err) {
         if (requestId === threadRequestRef.current && selectedUserIdRef.current === userId) {
           setError(
@@ -223,7 +377,7 @@ function MensajesInbox() {
         if (requestId === threadRequestRef.current) setLoadingThread(false);
       }
     },
-    [token, handleUnauthorized]
+    [token, handleUnauthorized, applyDirectoryToThread, persistCustomerDirectory]
   );
 
   const loadOlderMessages = useCallback(async () => {
