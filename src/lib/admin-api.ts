@@ -1279,9 +1279,11 @@ function buildMediaFormData(file: File): FormData {
 export async function uploadAdminMedia(
   file: File,
   token: string,
-  onUnauthorized?: () => void
+  onUnauthorized?: () => void,
+  supportAttachment = false
 ): Promise<UploadedMedia> {
   const apiBase = getApiBase();
+  const endpoint = supportAttachment ? "/api/admin/media/support" : endpoint;
   let raw: unknown;
 
   // Los archivos multimedia no deben atravesar la función proxy de Vercel:
@@ -1291,7 +1293,7 @@ export async function uploadAdminMedia(
     requestHeaders.set("Authorization", `Bearer ${token}`);
     const direct = await fetchDirectBackend<unknown>(
       apiBase,
-      "/api/admin/media",
+      endpoint,
       {
         method: "POST",
         body: buildMediaFormData(file),
@@ -1306,7 +1308,7 @@ export async function uploadAdminMedia(
     } else if (direct.apiError) {
       throw direct.apiError;
     } else {
-      raw = await adminFetch<unknown>("/api/admin/media", {
+      raw = await adminFetch<unknown>(endpoint, {
         method: "POST",
         token,
         onUnauthorized,
@@ -1314,7 +1316,7 @@ export async function uploadAdminMedia(
       });
     }
   } else {
-    raw = await adminFetch<unknown>("/api/admin/media", {
+    raw = await adminFetch<unknown>(endpoint, {
       method: "POST",
       token,
       onUnauthorized,
@@ -1335,6 +1337,18 @@ export async function uploadAdminMedia(
     );
   }
   return uploaded;
+}
+
+
+export function resolveAdminMessageMediaUrl(rawUrl: string): string {
+  const value = rawUrl.trim();
+  if (!value) return "";
+  if (/^https:\\/\\//i.test(value)) return value;
+  if (value.startsWith("/api/movil/messages/media/")) {
+    const base = getApiBase();
+    return base ? `${base}${value}` : value;
+  }
+  return value;
 }
 
 export type BankAccount = {
