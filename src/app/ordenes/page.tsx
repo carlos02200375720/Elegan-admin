@@ -231,16 +231,24 @@ export default function OrdenesPage() {
     setError("");
     setNotice("");
     try {
-      await updateOrderStatus(order.id, nextStatus, token, handleUnauthorized);
+      const updatedOrder = await updateOrderStatus(
+        order.id,
+        nextStatus,
+        token,
+        handleUnauthorized
+      );
+      const confirmedStatus = updatedOrder.status || nextStatus;
       setOrders((current) =>
         current.map((entry) =>
-          entry.id === order.id ? { ...entry, status: nextStatus } : entry
+          entry.id === order.id ? { ...entry, ...updatedOrder, status: confirmedStatus } : entry
         )
       );
-      if (selectedOrder?.id === order.id) {
-        setSelectedOrder({ ...selectedOrder, status: nextStatus });
-      }
-      const label = getStatusInfo(nextStatus).label;
+      setSelectedOrder((current) =>
+        current?.id === order.id
+          ? { ...current, ...updatedOrder, status: confirmedStatus }
+          : current
+      );
+      const label = getStatusInfo(confirmedStatus).label;
       setNotice(`Orden #${order.orderNumber || order.id.slice(0, 8)}: ${label}.`);
     } catch (err) {
       setError(
