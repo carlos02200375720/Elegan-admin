@@ -138,6 +138,9 @@ export default function OrdenesPage() {
   const [productsById, setProductsById] = useState<Map<string, Product>>(() => new Map());
   const [categoryNameById, setCategoryNameById] = useState<Map<string, string>>(() => new Map());
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [ordersNextCursor, setOrdersNextCursor] = useState<string | null>(null);
+  const [ordersHasMore, setOrdersHasMore] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -152,12 +155,14 @@ export default function OrdenesPage() {
     setLoading(true);
     setError("");
     try {
-      const [items, products, categories] = await Promise.all([
+      const [orderPage, products, categories] = await Promise.all([
         listOrders(token, handleUnauthorized),
         listProducts(token, handleUnauthorized).catch(() => [] as Product[]),
         listCategories(token, handleUnauthorized).catch(() => []),
       ]);
-      setOrders(items);
+      setOrders(orderPage.items);
+      setOrdersNextCursor(orderPage.nextCursor);
+      setOrdersHasMore(orderPage.hasMore);
       const nextProducts = new Map<string, Product>();
       for (const product of products) {
         if (product?.id) nextProducts.set(product.id, product);
@@ -174,6 +179,25 @@ export default function OrdenesPage() {
       setLoading(false);
     }
   }, [token, handleUnauthorized]);
+
+  const loadMoreOrders = useCallback(async () => {
+    if (!token || !ordersHasMore || !ordersNextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const page = await listOrders(token, handleUnauthorized, ordersNextCursor);
+      setOrders((current) => {
+        const known = new Set(current.map((order) => order.id));
+        return [...current, ...page.items.filter((order) => !known.has(order.id))];
+      });
+      setOrdersNextCursor(page.nextCursor);
+      setOrdersHasMore(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar más órdenes.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [token, handleUnauthorized, ordersHasMore, ordersNextCursor, loadingMore]);
 
   useEffect(() => {
     void loadOrders();
@@ -462,6 +486,24 @@ export default function OrdenesPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {ordersHasMore && (
+          <div style={{ display: "flex", justifyContent: "center", paddingTop: 16 }}>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={loadingMore || loading}
+              onClick={() => void loadMoreOrders()}
+            >
+              <RefreshCw size={14} />
+              <span>{loadingMore ? "Cargando..." : "Cargar más pedidos"}</span>
+            </button>
+          </div>
+        )}
+        {ordersHasMore && (
+          <p className="muted-sm" style={{ textAlign: "center", marginTop: 8 }}>
+            Los filtros y la búsqueda se aplican a los pedidos que ya se han cargado.
+          </p>
         )}
       </section>
 
