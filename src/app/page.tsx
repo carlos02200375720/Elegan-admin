@@ -69,7 +69,7 @@ export default function HomePage() {
       if (results[0].status === "fulfilled") setProducts(results[0].value);
       if (results[1].status === "fulfilled") setCategories(results[1].value);
       if (results[2].status === "fulfilled") setAnnouncements(results[2].value);
-      if (results[3].status === "fulfilled") setOrders(results[3].value);
+      if (results[3].status === "fulfilled") setOrders(results[3].value.items);
       if (results[4].status === "fulfilled") setThreads(results[4].value);
 
       const firstError = results.find((r) => r.status === "rejected");
