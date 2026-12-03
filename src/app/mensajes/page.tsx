@@ -265,9 +265,9 @@ function MensajesInbox() {
     if (!token || ordersLookupStartedRef.current) return;
     ordersLookupStartedRef.current = true;
     try {
-      const orders = await listOrders(token, handleUnauthorized);
+      const orderPage = await listOrders(token, handleUnauthorized);
       let updated = false;
-      for (const order of orders) {
+      for (const order of orderPage.items) {
         const uid = typeof order.userId === "string" ? order.userId.trim() : "";
         if (!uid) continue;
         const name = typeof order.customerName === "string" ? order.customerName.trim() : "";
