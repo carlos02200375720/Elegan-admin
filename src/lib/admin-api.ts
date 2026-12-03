@@ -871,9 +871,29 @@ export async function deleteCouponItem(
 }
 
 // 5. Orders (/api/admin/orders)
-export async function listOrders(token: string, onUnauthorized?: () => void): Promise<Order[]> {
-  const data = await adminFetch<unknown>("/api/admin/orders", { token, onUnauthorized });
-  return unwrapItems<Order>(data, ["orders"]);
+export type OrderPage = {
+  items: Order[];
+  hasMore: boolean;
+  nextCursor: string | null;
+};
+
+export async function listOrders(
+  token: string,
+  onUnauthorized?: () => void,
+  cursor?: string | null
+): Promise<OrderPage> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor) params.set("cursor", cursor);
+  const data = await adminFetch<unknown>(`/api/admin/orders?${params.toString()}`, {
+    token,
+    onUnauthorized,
+  });
+  const record = data && typeof data === "object" ? data as Record<string, unknown> : {};
+  return {
+    items: unwrapItems<Order>(data, ["orders"]),
+    hasMore: record.hasMore === true,
+    nextCursor: typeof record.nextCursor === "string" ? record.nextCursor : null,
+  };
 }
 
 export async function updateOrderStatus(
