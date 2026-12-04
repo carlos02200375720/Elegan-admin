@@ -1,19 +1,19 @@
 import type { Product, ShippingMethod } from "@/lib/admin-api";
 
-function formatProductPrice(value: number): string {
+export function formatProductPrice(value: number): string {
   if (!Number.isSafeInteger(value) || value < 0) return "—";
   return "$" + value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
-function parseWholeAmount(raw: string): number | null {
+export function parseWholeAmount(raw: string): number | null {
   const value = raw.trim();
   if (!/^\d+$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
-type ShippingMethodDraft = Omit<ShippingMethod, "price"> & {
+export type ShippingMethodDraft = Omit<ShippingMethod, "price"> & {
   price: string;
 };
-function toShippingMethodDrafts(methods?: ShippingMethod[]): ShippingMethodDraft[] {
+export function toShippingMethodDrafts(methods?: ShippingMethod[]): ShippingMethodDraft[] {
   if (!Array.isArray(methods)) return [];
   return methods.map((method) => ({
     ...method,
@@ -25,7 +25,7 @@ function toShippingMethodDrafts(methods?: ShippingMethod[]): ShippingMethodDraft
         : "",
   }));
 }
-function parseShippingMethods(methods: ShippingMethodDraft[]): ShippingMethod[] | null {
+export function parseShippingMethods(methods: ShippingMethodDraft[]): ShippingMethod[] | null {
   const parsed: ShippingMethod[] = [];
   for (const method of methods) {
     const rawPrice = method.price.trim();
@@ -49,7 +49,7 @@ function parseShippingMethods(methods: ShippingMethodDraft[]): ShippingMethod[] 
   }
   return parsed;
 }
-function getProductImages(product: Product | null): string[] {
+export function getProductImages(product: Product | null): string[] {
   if (!product) return [];
   const list = Array.isArray(product.images)
     ? product.images
