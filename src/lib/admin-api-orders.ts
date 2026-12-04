@@ -1,4 +1,4 @@
-import { adminFetch, unwrapItems } from "./admin-api-core";
+import { adminFetch, unwrapItems, unwrapEntity } from "./admin-api-core";
 import type { Order, OrderStatus, AdminProfile, AdminProfileUpdate } from "./admin-api-core";
 
 // 5. Orders (/api/admin/orders)
