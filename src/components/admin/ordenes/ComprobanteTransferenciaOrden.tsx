@@ -5,6 +5,7 @@ type Props = { order: Order; proofImageUrl: string; busyId: string; onTransferRe
 export function ComprobanteTransferenciaOrden({ order, proofImageUrl, busyId, onTransferReview, onStatusChange }: Props) {
   const selectedOrder = order;
   return (
+    <>
   {selectedOrder.paymentProofObjectName && (
                       <div className="order-detail-item is-wide">
                         <span className="order-detail-label">Comprobante de transferencia</span>
@@ -82,5 +83,6 @@ export function ComprobanteTransferenciaOrden({ order, proofImageUrl, busyId, on
                           </button>
                         </div>
                       )}
+    </>
   );
 }
