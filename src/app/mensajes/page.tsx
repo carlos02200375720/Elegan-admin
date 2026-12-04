@@ -2,11 +2,12 @@
 
 import { FormEvent, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, RefreshCw, Search, Send, X } from "lucide-react";
+import { Plus, RefreshCw, Send, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { subscribeRealtime } from "@/lib/realtime-events";
 import { MensajeAdjunto } from "@/components/admin/mensajes/MensajeAdjunto";
+import { ListaConversaciones } from "@/components/admin/mensajes/ListaConversaciones";
 import {
   listMessageConversationsPage,
   listMessageHistoryPage,
@@ -523,63 +524,18 @@ function MensajesInbox() {
       )}
 
       <div className="inbox-grid">
-        <div className="inbox-threads">
-          <div className="inbox-threads-head">
-            <span>Conversaciones</span>
-            <span className="panel-meta tabular">{threads.length}</span>
-          </div>
-          <div className="inbox-threads-search">
-            <div className="search-box" style={{ maxWidth: "100%" }}>
-              <Search size={14} />
-              <input
-                type="search"
-                placeholder="Buscar cliente..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label="Buscar conversaciones"
-              />
-            </div>
-          </div>
-          <div className="thread-list">
-            {loadingList ? (
-              <div style={{ padding: 14 }}>
-                <div className="skeleton-row" />
-                <div className="skeleton-row" />
-              </div>
-            ) : filteredThreads.length === 0 ? (
-              <div className="empty-state">
-                <p className="muted">No hay mensajes recibidos.</p>
-              </div>
-            ) : (
-              filteredThreads.map((thread) => (
-                <button
-                  key={thread.userId}
-                  type="button"
-                  className={`thread-item ${
-                    selectedUserId === thread.userId ? "is-active" : ""
-                  }`}
-                  onClick={() => setSelectedUserId(thread.userId)}
-                >
-                  <span className="thread-item-name">{thread.userName}</span>
-                  <span className="thread-item-preview">
-                    {thread.lastText || "Sin mensajes"}
-                  </span>
-                </button>
-              ))
-            )}
-            {hasMoreThreads && !search.trim() && (
-              <button
-                type="button"
-                className="button-secondary"
-                disabled={loadingMoreThreads}
-                onClick={() => void loadMoreThreads()}
-                style={{ width: "100%", margin: "10px 0" }}
-              >
-                {loadingMoreThreads ? "Cargando..." : "Cargar más conversaciones"}
-              </button>
-            )}
-          </div>
-        </div>
+        <ListaConversaciones
+          threads={threads}
+          search={search}
+          onSearchChange={setSearch}
+          loadingList={loadingList}
+          filteredThreads={filteredThreads}
+          selectedUserId={selectedUserId}
+          onSelect={setSelectedUserId}
+          hasMoreThreads={hasMoreThreads}
+          loadingMoreThreads={loadingMoreThreads}
+          onLoadMore={() => void loadMoreThreads()}
+        />
 
         <div className="inbox-conversation">
           {!selectedUserId ? (
