@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent, Dispatch, SetStateAction } from "react";
+import type { ChangeEvent, FormEvent, Dispatch, SetStateAction } from "react";
 import type { Category } from "@/lib/admin-api";
 import type { ShippingMethodDraft } from "@/lib/product-form-utils";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
@@ -22,6 +22,7 @@ type Props = {
   photos: File[]; photoPreviews: FilePreview[];
   selectPhotos: (event: ChangeEvent<HTMLInputElement>) => void;
   removePhotoAt: (index: number) => void;
+  onClearPhotos: () => void;
   formatFileSize: (bytes: number) => string;
   video: File | null; videoPreviewUrl: string;
   selectVideo: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -32,7 +33,7 @@ type Props = {
 };
 
 export function FormularioNuevoProducto(props: Props) {
-  const { categories, name, setName, description, setDescription, category, setCategory, price, setPrice, stock, setStock, sizes, setSizes, colors, setColors, shippingMethods, setShippingMethods, allowCashOnDelivery, setAllowCashOnDelivery, publication, setPublication, photos, photoPreviews, selectPhotos, removePhotoAt, formatFileSize, video, videoPreviewUrl, selectVideo, clearVideo, creating, onSubmit, onCancel } = props;
+  const { categories, name, setName, description, setDescription, category, setCategory, price, setPrice, stock, setStock, sizes, setSizes, colors, setColors, shippingMethods, setShippingMethods, allowCashOnDelivery, setAllowCashOnDelivery, publication, setPublication, photos, photoPreviews, selectPhotos, removePhotoAt, onClearPhotos, formatFileSize, video, videoPreviewUrl, selectVideo, clearVideo, creating, onSubmit, onCancel } = props;
   return (
   <section className="panel">
             <div className="panel-header">
@@ -153,7 +154,7 @@ export function FormularioNuevoProducto(props: Props) {
                 photoPreviews={photoPreviews}
                 onSelectPhotos={selectPhotos}
                 onRemovePhotoAt={removePhotoAt}
-                onClearPhotos={() => setPhotos([])}
+                onClearPhotos={onClearPhotos}
                 formatFileSize={formatFileSize}
                 video={video}
                 videoPreviewUrl={videoPreviewUrl}
