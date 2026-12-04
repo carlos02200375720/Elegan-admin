@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeEvent, FormEvent, Dispatch, SetStateAction } from "react";
+import type { FormEvent, Dispatch, SetStateAction } from "react";
 import type { Category } from "@/lib/admin-api";
 import type { ShippingMethodDraft } from "@/lib/product-form-utils";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
