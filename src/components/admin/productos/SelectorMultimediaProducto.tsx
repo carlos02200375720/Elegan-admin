@@ -1,6 +1,7 @@
 "use client";
 
 import type { ChangeEvent } from "react";
+import { X } from "lucide-react";
 
 type FilePreview = { file: File; url: string };
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
 
 export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhotos, onRemovePhotoAt, onClearPhotos, formatFileSize, video, videoPreviewUrl, onSelectVideo, onClearVideo }: Props) {
   return (
+    <>
   <div className="field field-wide">
                   <label htmlFor="product-photos">
                     Fotografías del producto (hasta 10)
@@ -27,7 +29,7 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
                     multiple
-                    onChange={selectPhotos}
+                    onChange={onSelectPhotos}
                     required={photos.length === 0}
                   />
                   <small>
@@ -51,7 +53,7 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                                 type="button"
                                 className="media-preview-remove"
                                 aria-label={`Quitar ${item.file.name}`}
-                                onClick={() => removePhotoAt(idx)}
+                                onClick={() => onRemovePhotoAt(idx)}
                               >
                                 <X size={14} />
                               </button>
@@ -72,7 +74,7 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                         <button
                           className="button-secondary"
                           type="button"
-                          onClick={() => setPhotos([])}
+                          onClick={onClearPhotos}
                         >
                           Quitar fotografías
                         </button>
@@ -86,7 +88,7 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                     id="product-video"
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
-                    onChange={selectVideo}
+                    onChange={onSelectVideo}
                   />
                   <small>
                     {video
@@ -109,7 +111,7 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                         <button
                           type="button"
                           className="button-secondary"
-                          onClick={clearVideo}
+                          onClick={onClearVideo}
                         >
                           Quitar video
                         </button>
@@ -117,5 +119,6 @@ export function SelectorMultimediaProducto({ photos, photoPreviews, onSelectPhot
                     </div>
                   )}
                 </div>
+    </>
   );
 }
