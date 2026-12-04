@@ -1,13 +1,11 @@
 "use client";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, Plus, RotateCcw, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
-import { SafeImage } from "@/components/SafeImage";
 import { ListaProductos } from "@/components/admin/productos/ListaProductos";
 import { FormularioNuevoProducto } from "@/components/admin/productos/FormularioNuevoProducto";
-import { PreviewCookieBanner } from "@/components/PreviewCookieBanner";
+import { EditarProductoDrawer } from "@/components/admin/productos/EditarProductoDrawer";
 import {
   Category,
   createProductItem,
@@ -508,292 +506,35 @@ export default function ProductosPage() {
         onDelete={handleDeleteProduct}
       />
       {editingProduct && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Editar ${editingProduct.name}`}
-        >
-          <div className="drawer-panel">
-            <div className="drawer-head">
-              <h2>Detalle y edición</h2>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Cerrar panel"
-                onClick={closeEditDrawer}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {editError && (
-              <p className="message error" role="alert">
-                {editError}
-              </p>
-            )}
-            <PreviewCookieBanner onResolved={() => setEditError("")} />
-            {loadingDetail ? (
-              <p className="muted">Cargando detalle completo del producto...</p>
-            ) : (
-              <form className="admin-form" style={{ paddingTop: 0 }} onSubmit={handleSaveEdit}>
-                <div className="media-manager">
-                  <div className="media-manager-head">
-                    <div className="media-manager-title">
-                      <strong>Imágenes del producto</strong>
-                      <small className="muted-sm tabular">
-                        {editExistingImages.length + editPhotoPreviews.length} imagen(es) en total
-                        {editPhotoPreviews.length > 0
-                          ? ` · ${editExistingImages.length} actual(es), ${editPhotoPreviews.length} nueva(s)`
-                          : ""}
-                      </small>
-                    </div>
-                    <div className="media-manager-actions">
-                      {editExistingImages.length < getProductImages(editingProduct).length && (
-                        <button
-                          type="button"
-                          className="button-secondary"
-                          disabled={savingEdit}
-                          onClick={restoreEditExistingImages}
-                        >
-                          <RotateCcw size={14} />
-                          <span>Restaurar actuales</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        disabled={savingEdit}
-                        onClick={() => editPhotosInputRef.current?.click()}
-                      >
-                        <ImagePlus size={15} />
-                        <span>Agregar imágenes</span>
-                      </button>
-                      <input
-                        ref={editPhotosInputRef}
-                        id="edit-product-photos"
-                        type="file"
-                        className="sr-only-input"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                        multiple
-                        disabled={savingEdit}
-                        onChange={selectEditPhotos}
-                      />
-                    </div>
-                  </div>
-                  {editExistingImages.length === 0 && editPhotoPreviews.length === 0 ? (
-                    <div className="media-empty-box">
-                      Este producto no tiene imágenes. Usa &ldquo;Agregar imágenes&rdquo; para subir las que necesites.
-                    </div>
-                  ) : (
-                    <div
-                      className="media-preview-grid"
-                      aria-label="Galería de imágenes del producto"
-                    >
-                      {editExistingImages.map((url, idx) => (
-                        <div className="media-preview-card" key={`existing-${url}-${idx}`}>
-                          <div className="media-preview-frame">
-                            <SafeImage
-                              src={url}
-                              alt={`${editingProduct.name} imagen ${idx + 1}`}
-                              className="media-preview-img"
-                            />
-                            <button
-                              type="button"
-                              className="media-preview-remove"
-                              title="Eliminar imagen"
-                              aria-label={`Eliminar imagen actual ${idx + 1}`}
-                              onClick={() => removeEditExistingImageAt(idx)}
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                          <div className="media-preview-caption">
-                            <span className="media-preview-name">
-                              {idx === 0 ? "Portada" : `Imagen ${idx + 1}`}
-                            </span>
-                            <span className="media-preview-meta">Actual</span>
-                          </div>
-                        </div>
-                      ))}
-                      {editPhotoPreviews.map((item, idx) => {
-                        const isCover = editExistingImages.length === 0 && idx === 0;
-                        return (
-                          <div
-                            className="media-preview-card"
-                            key={`new-${item.file.name}-${item.file.size}-${idx}`}
-                          >
-                            <div className="media-preview-frame">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={item.url}
-                                alt={`Nueva imagen: ${item.file.name}`}
-                                className="media-preview-img"
-                              />
-                              <button
-                                type="button"
-                                className="media-preview-remove"
-                                title="Quitar imagen"
-                                aria-label={`Quitar nueva imagen ${item.file.name}`}
-                                onClick={() => removeEditNewPhotoAt(idx)}
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                            <div className="media-preview-caption">
-                              <span className="media-preview-name" title={item.file.name}>
-                                {item.file.name}
-                              </span>
-                              <span className="media-preview-meta tabular">
-                                {isCover ? "Portada · " : ""}
-                                Nueva · {formatFileSize(item.file.size)}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <small className="muted-sm">
-                    Elimina las imágenes que no quieras conservar y agrega todas las nuevas que desees. La primera imagen se mostrará como portada al guardar.
-                  </small>
-                </div>
-                <div className="form-grid">
-                  <label className="field field-wide">
-                    Nombre
-                    <input
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      maxLength={200}
-                      required
-                    />
-                  </label>
-                  <label className="field">
-                    Categoría
-                    <select
-                      value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value)}
-                    >
-                      <option value="todo">Todo / Sin categoría</option>
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    Estado
-                    <select
-                      value={editActive ? "published" : "draft"}
-                      onChange={(e) => setEditActive(e.target.value === "published")}
-                    >
-                      <option value="draft">Borrador</option>
-                      <option value="published">Publicado</option>
-                    </select>
-                  </label>
-                  <label className="field">
-                    Precio ($)
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={editPrice}
-                      onChange={(e) => setEditPrice(e.target.value)}
-                      required
-                    />
-                  </label>
-                  <label className="field">
-                    Inventario
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={editStock}
-                      onChange={(e) => setEditStock(e.target.value)}
-                      required
-                    />
-                  </label>
-                  <label className="field">
-                    Tallas
-                    <input
-                      value={editSizes}
-                      onChange={(e) => setEditSizes(e.target.value)}
-                    />
-                  </label>
-                  <label className="field">
-                    Colores
-                    <input
-                      value={editColors}
-                      onChange={(e) => setEditColors(e.target.value)}
-                    />
-                  </label>
-                  <div className="field-wide">
-                    <ToggleSwitch
-                      checked={editAllowCashOnDelivery}
-                      onChange={setEditAllowCashOnDelivery}
-                      title="Pago contra entrega"
-                      description="Permitir que este producto se pague al momento de la entrega."
-                    />
-                  </div>
-                  <div className="field field-wide">
-                    <strong>Métodos de envío</strong>
-                    <small>El cliente podrá elegir una de estas opciones antes de comprar.</small>
-                    {editShippingMethods.map((method, index) => (
-                      <div className="form-grid" key={method.id} style={{ border: "1px solid #e5ddd5", borderRadius: 10, padding: 12, marginTop: 10 }}>
-                        <label className="field">Método
-                          <input value={method.name} required onChange={(e) => setEditShippingMethods((items) => items.map((item, i) => i === index ? { ...item, name: e.target.value } : item))} />
-                        </label>
-                        <label className="field">Precio ($)
-                          <input type="number" min="0" step="1" placeholder="0" value={method.price} required onChange={(e) => setEditShippingMethods((items) => items.map((item, i) => i === index ? { ...item, price: e.target.value } : item))} />
-                        </label>
-                        <label className="field">Tiempo de entrega
-                          <input value={method.deliveryTime} required onChange={(e) => setEditShippingMethods((items) => items.map((item, i) => i === index ? { ...item, deliveryTime: e.target.value } : item))} />
-                        </label>
-                        <label className="field">Origen
-                          <input value={method.origin} required onChange={(e) => setEditShippingMethods((items) => items.map((item, i) => i === index ? { ...item, origin: e.target.value } : item))} />
-                        </label>
-                        <button type="button" className="button-secondary" onClick={() => setEditShippingMethods((items) => items.filter((_, i) => i !== index))}>Eliminar método</button>
-                      </div>
-                    ))}
-                    <button type="button" className="button-secondary" style={{ marginTop: 10 }} disabled={editShippingMethods.length >= 12} onClick={() => setEditShippingMethods((items) => [...items, { id: crypto.randomUUID(), name: "", price: "", deliveryTime: "", origin: "" }])}>Añadir método de envío</button>
-                  </div>
-                  <label className="field field-wide">
-                    Descripción
-                    <textarea
-                      rows={4}
-                      value={editDescription}
-                      onChange={(e) => setEditDescription(e.target.value)}
-                    />
-                  </label>
-                  <label className="field field-wide">
-                    Reemplazar video (opcional)
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm,video/quicktime"
-                      onChange={(e) => setEditVideo(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                </div>
-                <div className="form-actions">
-                  <button
-                    type="submit"
-                    className="button-primary"
-                    disabled={savingEdit}
-                  >
-                    {savingEdit ? "Guardando cambios..." : "Guardar cambios"}
-                  </button>
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={closeEditDrawer}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+        <EditarProductoDrawer
+          editingProduct={editingProduct}
+          categories={categories}
+          loadingDetail={loadingDetail}
+          editError={editError}
+          onClearError={() => setEditError("")}
+          editName={editName} setEditName={setEditName}
+          editDescription={editDescription} setEditDescription={setEditDescription}
+          editCategory={editCategory} setEditCategory={setEditCategory}
+          editPrice={editPrice} setEditPrice={setEditPrice}
+          editStock={editStock} setEditStock={setEditStock}
+          editSizes={editSizes} setEditSizes={setEditSizes}
+          editColors={editColors} setEditColors={setEditColors}
+          editShippingMethods={editShippingMethods} setEditShippingMethods={setEditShippingMethods}
+          editAllowCashOnDelivery={editAllowCashOnDelivery} setEditAllowCashOnDelivery={setEditAllowCashOnDelivery}
+          editActive={editActive} setEditActive={setEditActive}
+          editExistingImages={editExistingImages} editPhotoPreviews={editPhotoPreviews}
+          originalImageCount={getProductImages(editingProduct).length}
+          editPhotosInputRef={editPhotosInputRef}
+          restoreEditExistingImages={restoreEditExistingImages}
+          selectEditPhotos={selectEditPhotos}
+          removeEditExistingImageAt={removeEditExistingImageAt}
+          removeEditNewPhotoAt={removeEditNewPhotoAt}
+          formatFileSize={formatFileSize}
+          editVideo={editVideo} setEditVideo={setEditVideo}
+          savingEdit={savingEdit}
+          onSubmit={handleSaveEdit}
+          onClose={closeEditDrawer}
+        />
       )}
     </AdminShell>
   );
