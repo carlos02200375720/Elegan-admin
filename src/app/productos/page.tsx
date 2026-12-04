@@ -530,7 +530,7 @@ export default function ProductosPage() {
           removeEditExistingImageAt={removeEditExistingImageAt}
           removeEditNewPhotoAt={removeEditNewPhotoAt}
           formatFileSize={formatFileSize}
-          editVideo={editVideo} setEditVideo={setEditVideo}
+          setEditVideo={setEditVideo}
           savingEdit={savingEdit}
           onSubmit={handleSaveEdit}
           onClose={closeEditDrawer}
