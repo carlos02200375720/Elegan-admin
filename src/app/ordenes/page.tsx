@@ -26,13 +26,21 @@ import {
 } from "@/lib/order-item-details";
 
 function getStatusInfo(status: string) {
-  return (
-    ORDER_STATUSES.find((item) => item.value === status) ?? {
-      value: status,
-      label: status || "Sin estado",
-      tone: "muted",
-    }
-  );
+  const known = ORDER_STATUSES.find((item) => item.value === status);
+  if (known) return known;
+
+  const labels: Record<string, { label: string; tone: string }> = {
+    pendiente_confirmacion: { label: "Pendiente de confirmación", tone: "warning" },
+    pendiente_pago: { label: "Pendiente de pago", tone: "warning" },
+    pendiente_validacion: { label: "Comprobante en revisión", tone: "warning" },
+    comprobante_rechazado: { label: "Comprobante rechazado", tone: "danger" },
+  };
+  const display = labels[status];
+  return {
+    value: status,
+    label: display?.label ?? status || "Sin estado",
+    tone: display?.tone ?? "muted",
+  };
 }
 
 function getAvailableOrderStatuses(order: Order): OrderStatus[] {
