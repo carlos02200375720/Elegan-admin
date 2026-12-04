@@ -2,6 +2,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Plus, RotateCcw, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { SafeImage } from "@/components/SafeImage";
 import { ListaProductos } from "@/components/admin/productos/ListaProductos";
