@@ -1,12 +1,12 @@
 "use client";
 
-import type { Dispatch, RefObject, SetStateAction, FormEvent } from "react";
+import type { Dispatch, RefObject, SetStateAction, FormEvent, ChangeEvent } from "react";
 import type { Product, Category } from "@/lib/admin-api";
 import type { ShippingMethodDraft } from "@/lib/product-form-utils";
 import { PreviewCookieBanner } from "@/components/PreviewCookieBanner";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { GaleriaMultimediaProducto } from "./GaleriaMultimediaProducto";
-import { ImagePlus, RotateCcw, X } from "lucide-react";
+import { X } from "lucide-react";
 
 type FilePreview = { file: File; url: string };
 type Props = {
@@ -28,18 +28,18 @@ type Props = {
   editExistingImages: string[]; editPhotoPreviews: FilePreview[]; originalImageCount: number;
   editPhotosInputRef: RefObject<HTMLInputElement | null>;
   restoreEditExistingImages: () => void;
-  selectEditPhotos: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  selectEditPhotos: (event: ChangeEvent<HTMLInputElement>) => void;
   removeEditExistingImageAt: (index: number) => void;
   removeEditNewPhotoAt: (index: number) => void;
   formatFileSize: (bytes: number) => string;
-  editVideo: File | null; setEditVideo: Dispatch<SetStateAction<File | null>>;
+  setEditVideo: Dispatch<SetStateAction<File | null>>;
   savingEdit: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
   onClose: () => void;
 };
 
 export function EditarProductoDrawer(props: Props) {
-  const { editingProduct, categories, loadingDetail, editError, onClearError, editName, setEditName, editDescription, setEditDescription, editCategory, setEditCategory, editPrice, setEditPrice, editStock, setEditStock, editSizes, setEditSizes, editColors, setEditColors, editShippingMethods, setEditShippingMethods, editAllowCashOnDelivery, setEditAllowCashOnDelivery, editActive, setEditActive, editExistingImages, editPhotoPreviews, originalImageCount, editPhotosInputRef, restoreEditExistingImages, selectEditPhotos, removeEditExistingImageAt, removeEditNewPhotoAt, formatFileSize, editVideo, setEditVideo, savingEdit, onSubmit, onClose } = props;
+  const { editingProduct, categories, loadingDetail, editError, onClearError, editName, setEditName, editDescription, setEditDescription, editCategory, setEditCategory, editPrice, setEditPrice, editStock, setEditStock, editSizes, setEditSizes, editColors, setEditColors, editShippingMethods, setEditShippingMethods, editAllowCashOnDelivery, setEditAllowCashOnDelivery, editActive, setEditActive, editExistingImages, editPhotoPreviews, originalImageCount, editPhotosInputRef, restoreEditExistingImages, selectEditPhotos, removeEditExistingImageAt, removeEditNewPhotoAt, formatFileSize, setEditVideo, savingEdit, onSubmit, onClose } = props;
   return (
   <div
             className="modal-backdrop"
