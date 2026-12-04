@@ -38,6 +38,9 @@ function getStatusInfo(status: string) {
 function getAvailableOrderStatuses(order: Order): OrderStatus[] {
   const allowed: Record<string, OrderStatus[]> = {
     pendiente_confirmacion: ["confirmado", "cancelado"],
+    pendiente_pago: ["cancelado"],
+    pendiente_validacion: ["cancelado"],
+    comprobante_rechazado: ["cancelado"],
     confirmado: ["en_proceso", "cancelado"],
     en_proceso: ["enviado", "cancelado"],
     enviado: ["entregado"],
@@ -46,7 +49,7 @@ function getAvailableOrderStatuses(order: Order): OrderStatus[] {
     order.paymentMethod === "bank_transfer" &&
     order.paymentStatus !== "verified"
   ) {
-    return [];
+    return allowed[order.status]?.includes("cancelado") ? ["cancelado"] : [];
   }
   return allowed[order.status] ?? [];
 }
@@ -110,10 +113,16 @@ function formatPaymentStatus(status?: string): string {
       return "Verificado";
     case "cancelled":
       return "Cancelado";
-    case "proof_submitted":
-      return "Comprobante enviado";
+    case "expired":
+      return "Vencido";
+    case "awaiting_proof":
     case "pending_proof":
       return "Pendiente de comprobante";
+    case "proof_submitted":
+      return "Comprobante enviado";
+    case "proof_rejected":
+    case "rejected":
+      return "Comprobante rechazado";
     case "rejected":
       return "Rechazado";
     case "pending":
@@ -460,7 +469,7 @@ export default function OrdenesPage() {
                             className="inline-select"
                             aria-label={`Estado de orden ${order.orderNumber || order.id}`}
                             value={currentSelectValue}
-                            disabled={busyId === order.id || (order.paymentMethod === "bank_transfer" && order.paymentStatus !== "verified")}
+                            disabled={busyId === order.id}
                             onChange={(e) => {
                               const next = e.target.value as OrderStatus;
                               if (next) void handleStatusChange(order, next);
@@ -818,11 +827,7 @@ export default function OrdenesPage() {
                     ? selectedOrder.status
                     : ""
                 }
-                disabled={
-                  busyId === selectedOrder.id ||
-                  (selectedOrder.paymentMethod === "bank_transfer" &&
-                    selectedOrder.paymentStatus !== "verified")
-                }
+                disabled={busyId === selectedOrder.id}
                 onChange={(e) => {
                   const next = e.target.value as OrderStatus;
                   if (next) void handleStatusChange(selectedOrder, next);
