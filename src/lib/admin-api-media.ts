@@ -1,4 +1,4 @@
-import { AdminApiError, getApiBase, fetchDirectBackend, emitPreviewCookieEvent, PREVIEW_COOKIE_CLEARED_EVENT } from "./admin-api-core";
+import { adminFetch, AdminApiError, getApiBase, fetchDirectBackend, emitPreviewCookieEvent, PREVIEW_COOKIE_CLEARED_EVENT } from "./admin-api-core";
 import type { UploadedMedia } from "./admin-api-core";
 
 // 8. Media (/api/admin/media)
