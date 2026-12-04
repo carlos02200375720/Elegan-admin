@@ -31,7 +31,7 @@ export async function adminFetch<T>(
     if (direct.apiError) {
       throw direct.apiError;
     }
-    preferDirectBackend = false;
+    setPreferDirectBackend(false);
   }
 
   let triedStorageAccess = false;
@@ -110,12 +110,12 @@ export async function adminFetch<T>(
             onUnauthorized
           );
           if (direct.ok) {
-            preferDirectBackend = true;
+            setPreferDirectBackend(true);
             emitPreviewCookieEvent(PREVIEW_COOKIE_CLEARED_EVENT);
             return direct.data;
           }
           if (direct.apiError) {
-            preferDirectBackend = true;
+            setPreferDirectBackend(true);
             emitPreviewCookieEvent(PREVIEW_COOKIE_CLEARED_EVENT);
             throw direct.apiError;
           }
