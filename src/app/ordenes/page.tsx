@@ -38,7 +38,7 @@ function getStatusInfo(status: string) {
   const display = labels[status];
   return {
     value: status,
-    label: display?.label ?? status || "Sin estado",
+    label: (display?.label ?? status) || "Sin estado",
     tone: display?.tone ?? "muted",
   };
 }
