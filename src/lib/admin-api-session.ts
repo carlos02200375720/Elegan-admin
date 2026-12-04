@@ -37,7 +37,7 @@ export function isPreviewCookieBlocked(): boolean {
   return previewCookieBlocked;
 }
 
-function emitPreviewCookieEvent(name: string): void {
+export function emitPreviewCookieEvent(name: string): void {
   previewCookieBlocked = name === PREVIEW_COOKIE_BLOCKED_EVENT;
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(name));
