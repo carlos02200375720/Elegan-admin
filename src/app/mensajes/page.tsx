@@ -17,10 +17,9 @@ import {
   MessageThread,
   replyToClientMessage,
   uploadAdminMedia,
-  resolveAdminMessageMediaUrl,
 } from "@/lib/admin-api";
 
-unction MensajesInbox() {
+function MensajesInbox() {
   const searchParams = useSearchParams();
   const initialUserId = searchParams.get("user_id") ?? "";
   const { token, handleUnauthorized } = useAdminAuth();
