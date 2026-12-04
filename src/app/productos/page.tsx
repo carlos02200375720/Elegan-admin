@@ -5,7 +5,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { SafeImage } from "@/components/SafeImage";
 import { ListaProductos } from "@/components/admin/productos/ListaProductos";
-import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { FormularioNuevoProducto } from "@/components/admin/productos/FormularioNuevoProducto";
 import { PreviewCookieBanner } from "@/components/PreviewCookieBanner";
 import {
   Category,
@@ -468,238 +468,27 @@ export default function ProductosPage() {
         </p>
       )}
       {showCreate && (
-        <section className="panel">
-          <div className="panel-header">
-            <h2>Crear producto</h2>
-            <span className="panel-meta">Fotografías y video opcional</span>
-          </div>
-          <form className="admin-form" onSubmit={handleCreateProduct}>
-            <div className="form-grid">
-              <label className="field field-wide">
-                Nombre del producto
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={200}
-                  required
-                />
-              </label>
-              <label className="field">
-                Categoría
-                <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="todo">Todo / Sin categoría</option>
-                  {categories.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                      {item.isActive ? "" : " (borrador)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                Precio ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                />
-              </label>
-              <label className="field">
-                Inventario
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={stock}
-                  onChange={(e) => setStock(e.target.value)}
-                  required
-                />
-              </label>
-              <label className="field">
-                Estado inicial
-                <select
-                  value={publication}
-                  onChange={(e) => setPublication(e.target.value)}
-                >
-                  <option value="draft">Borrador</option>
-                  <option value="published">Publicado</option>
-                </select>
-              </label>
-              <label className="field">
-                Tallas (separadas por coma)
-                <input
-                  value={sizes}
-                  onChange={(e) => setSizes(e.target.value)}
-                  placeholder="S, M, L, XL"
-                />
-              </label>
-              <label className="field">
-                Colores (separados por coma)
-                <input
-                  value={colors}
-                  onChange={(e) => setColors(e.target.value)}
-                  placeholder="Negro, blanco, azul"
-                />
-              </label>
-              <div className="field-wide">
-                <ToggleSwitch
-                  checked={allowCashOnDelivery}
-                  onChange={setAllowCashOnDelivery}
-                  title="Pago contra entrega"
-                  description="Permitir que este producto se pague al momento de la entrega."
-                />
-              </div>
-              <div className="field field-wide">
-                <strong>Métodos de envío</strong>
-                <small>Configura las opciones que el cliente podrá elegir. Cada método incluye precio, entrega y origen.</small>
-                {shippingMethods.map((method, index) => (
-                  <div className="form-grid" key={method.id} style={{ border: "1px solid #e5ddd5", borderRadius: 10, padding: 12, marginTop: 10 }}>
-                    <label className="field">Método
-                      <input value={method.name} required placeholder="Envío estándar" onChange={(e) => setShippingMethods((items) => items.map((item, i) => i === index ? { ...item, name: e.target.value } : item))} />
-                    </label>
-                    <label className="field">Precio ($)
-                      <input type="number" min="0" step="1" placeholder="0" value={method.price} required onChange={(e) => setShippingMethods((items) => items.map((item, i) => i === index ? { ...item, price: e.target.value } : item))} />
-                    </label>
-                    <label className="field">Tiempo de entrega
-                      <input value={method.deliveryTime} required placeholder="5–7 días" onChange={(e) => setShippingMethods((items) => items.map((item, i) => i === index ? { ...item, deliveryTime: e.target.value } : item))} />
-                    </label>
-                    <label className="field">Origen
-                      <input value={method.origin} required placeholder="Santo Domingo" onChange={(e) => setShippingMethods((items) => items.map((item, i) => i === index ? { ...item, origin: e.target.value } : item))} />
-                    </label>
-                    <button type="button" className="button-secondary" onClick={() => setShippingMethods((items) => items.filter((_, i) => i !== index))}>Eliminar método</button>
-                  </div>
-                ))}
-                <button type="button" className="button-secondary" style={{ marginTop: 10 }} disabled={shippingMethods.length >= 12} onClick={() => setShippingMethods((items) => [...items, { id: crypto.randomUUID(), name: "", price: "", deliveryTime: "", origin: "" }])}>Añadir método de envío</button>
-              </div>
-              <label className="field field-wide">
-                Descripción
-                <textarea
-                  rows={4}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              <div className="field field-wide">
-                <label htmlFor="product-photos">
-                  Fotografías del producto (hasta 10)
-                </label>
-                <input
-                  id="product-photos"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  onChange={selectPhotos}
-                  required={photos.length === 0}
-                />
-                <small>
-                  {photos.length
-                    ? `${photos.length}/10 fotografía(s) seleccionada(s)`
-                    : "Formatos: JPG, PNG, WEBP o GIF."}
-                </small>
-                {photoPreviews.length > 0 && (
-                  <>
-                    <div className="media-preview-grid" aria-label="Vista previa de fotografías">
-                      {photoPreviews.map((item, idx) => (
-                        <div className="media-preview-card" key={`${item.file.name}-${idx}`}>
-                          <div className="media-preview-frame">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={item.url}
-                              alt={`Vista previa ${idx + 1}: ${item.file.name}`}
-                              className="media-preview-img"
-                            />
-                            <button
-                              type="button"
-                              className="media-preview-remove"
-                              aria-label={`Quitar ${item.file.name}`}
-                              onClick={() => removePhotoAt(idx)}
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                          <div className="media-preview-caption">
-                            <span className="media-preview-name" title={item.file.name}>
-                              {item.file.name}
-                            </span>
-                            <span className="media-preview-meta tabular">
-                              {idx === 0 ? "Portada · " : ""}
-                              {formatFileSize(item.file.size)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div>
-                      <button
-                        className="button-secondary"
-                        type="button"
-                        onClick={() => setPhotos([])}
-                      >
-                        Quitar fotografías
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-              <div className="field field-wide">
-                <label htmlFor="product-video">Video del producto (opcional)</label>
-                <input
-                  id="product-video"
-                  type="file"
-                  accept="video/mp4,video/webm,video/quicktime"
-                  onChange={selectVideo}
-                />
-                <small>
-                  {video
-                    ? `${video.name} · ${formatFileSize(video.size)}`
-                    : "Formatos: MP4, WEBM o MOV."}
-                </small>
-                {video && videoPreviewUrl && (
-                  <div className="media-video-preview" aria-label="Vista previa de video">
-                    <video
-                      src={videoPreviewUrl}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="media-video-player"
-                    />
-                    <div className="media-video-bar">
-                      <span className="media-preview-name" title={video.name}>
-                        {video.name}
-                      </span>
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        onClick={clearVideo}
-                      >
-                        Quitar video
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="form-actions">
-              <button className="button-primary" type="submit" disabled={creating}>
-                {creating
-                  ? "Subiendo y guardando..."
-                  : publication === "published"
-                    ? "Crear y publicar producto"
-                    : "Guardar como borrador"}
-              </button>
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={() => setShowCreate(false)}
-              >
-                Cancelar
-              </button>
-            </div>
-          </form>
-        </section>
+        <FormularioNuevoProducto
+          categories={categories}
+          name={name} setName={setName}
+          description={description} setDescription={setDescription}
+          category={category} setCategory={setCategory}
+          price={price} setPrice={setPrice}
+          stock={stock} setStock={setStock}
+          sizes={sizes} setSizes={setSizes}
+          colors={colors} setColors={setColors}
+          shippingMethods={shippingMethods} setShippingMethods={setShippingMethods}
+          allowCashOnDelivery={allowCashOnDelivery} setAllowCashOnDelivery={setAllowCashOnDelivery}
+          publication={publication} setPublication={setPublication}
+          photos={photos} photoPreviews={photoPreviews}
+          selectPhotos={selectPhotos} removePhotoAt={removePhotoAt}
+          formatFileSize={formatFileSize}
+          video={video} videoPreviewUrl={videoPreviewUrl}
+          selectVideo={selectVideo} clearVideo={clearVideo}
+          creating={creating}
+          onSubmit={handleCreateProduct}
+          onCancel={() => setShowCreate(false)}
+        />
       )}
       <ListaProductos
         products={products}
