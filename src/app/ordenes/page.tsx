@@ -108,6 +108,8 @@ function formatPaymentStatus(status?: string): string {
   switch (status) {
     case "verified":
       return "Verificado";
+    case "cancelled":
+      return "Cancelado";
     case "proof_submitted":
       return "Comprobante enviado";
     case "pending_proof":
@@ -769,7 +771,8 @@ export default function OrdenesPage() {
                 )}
 
                 {selectedOrder.paymentMethod === "bank_transfer" &&
-                  selectedOrder.paymentStatus === "proof_submitted" && (
+                  selectedOrder.paymentStatus === "proof_submitted" &&
+                  selectedOrder.status !== "cancelado" && (
                     <div className="row-actions">
                       <button
                         type="button"
