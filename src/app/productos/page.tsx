@@ -1,10 +1,10 @@
 "use client";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, Pencil, Plus, RotateCcw, Search, X } from "lucide-react";
+import { ImagePlus, Plus, RotateCcw, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
-import { DeleteConfirmButton } from "@/components/DeleteConfirmButton";
 import { SafeImage } from "@/components/SafeImage";
+import { ListaProductos } from "@/components/admin/productos/ListaProductos";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { PreviewCookieBanner } from "@/components/PreviewCookieBanner";
 import {
@@ -701,128 +701,22 @@ export default function ProductosPage() {
           </form>
         </section>
       )}
-      <section className="panel">
-        <div className="panel-header">
-          <h2>Todos los productos</h2>
-          <span className="panel-meta tabular">{filteredProducts.length} de {products.length}</span>
-        </div>
-        <div className="toolbar">
-          <div className="search-box">
-            <Search size={15} />
-            <input
-              type="search"
-              placeholder="Buscar por nombre o categoría..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar productos"
-            />
-          </div>
-          <div className="segmented-control" role="tablist" aria-label="Filtrar estado">
-            <button
-              type="button"
-              className={`segmented-btn ${statusFilter === "all" ? "is-active" : ""}`}
-              onClick={() => setStatusFilter("all")}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${statusFilter === "published" ? "is-active" : ""}`}
-              onClick={() => setStatusFilter("published")}
-            >
-              Publicados
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${statusFilter === "draft" ? "is-active" : ""}`}
-              onClick={() => setStatusFilter("draft")}
-            >
-              Borradores
-            </button>
-          </div>
-        </div>
-        {loading ? (
-          <div style={{ paddingTop: 16 }}>
-            <div className="skeleton-row" />
-            <div className="skeleton-row" />
-            <div className="skeleton-row" />
-          </div>
-        ) : filteredProducts.length === 0 ? (
-          <div className="empty-state">
-            <p className="muted">
-              {products.length === 0
-                ? "Todavía no hay productos registrados."
-                : "Ningún producto coincide con los filtros actuales."}
-            </p>
-            {products.length === 0 && (
-              <button
-                type="button"
-                className="button-primary"
-                onClick={() => setShowCreate(true)}
-              >
-                Crear primer producto
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="data-list">
-            {filteredProducts.map((product) => (
-              <article className="data-row" key={product.id}>
-                <div className="row-main">
-                  <SafeImage src={product.imageUrl} alt={product.name} />
-                  <div className="row-info">
-                    <h3 className="row-title">{product.name}</h3>
-                    <div className="row-meta">
-                      <span>{getCategoryLabel(product.category)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular">
-                        {formatProductPrice(product.price ?? 0)}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular">Stock: {product.stock ?? 0}</span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={`status-text ${
-                          product.isActive ? "status-success" : "status-muted"
-                        }`}
-                      >
-                        {product.isActive ? "Publicado" : "Borrador"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="row-actions">
-                  <select
-                    className="inline-select"
-                    aria-label={`Estado de publicación de ${product.name}`}
-                    value={product.isActive ? "published" : "draft"}
-                    disabled={busyId === product.id}
-                    onChange={(e) =>
-                      void handleQuickPublication(product, e.target.value === "published")
-                    }
-                  >
-                    <option value="draft">Borrador</option>
-                    <option value="published">Publicado</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    disabled={busyId === product.id}
-                    onClick={() => void openEditDrawer(product)}
-                  >
-                    <Pencil size={14} />
-                    <span>Editar</span>
-                  </button>
-                  <DeleteConfirmButton
-                    disabled={busyId === product.id}
-                    onConfirm={() => handleDeleteProduct(product)}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+      <ListaProductos
+        products={products}
+        filteredProducts={filteredProducts}
+        loading={loading}
+        search={search}
+        onSearchChange={setSearch}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        onCreate={() => setShowCreate(true)}
+        getCategoryLabel={getCategoryLabel}
+        formatProductPrice={formatProductPrice}
+        busyId={busyId}
+        onQuickPublication={handleQuickPublication}
+        onOpenEdit={openEditDrawer}
+        onDelete={handleDeleteProduct}
+      />
       {editingProduct && (
         <div
           className="modal-backdrop"
