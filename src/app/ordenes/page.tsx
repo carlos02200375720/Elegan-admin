@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, Eye, RefreshCw, Search, X } from "lucide-react";
+import { Check, Copy, ExternalLink, RefreshCw, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import { SafeImage } from "@/components/SafeImage";
@@ -19,6 +19,7 @@ import {
   reviewTransferPayment,
 } from "@/lib/admin-api";
 import { subscribeRealtime } from "@/lib/realtime-events";
+import { TablaOrdenes } from "@/components/admin/ordenes/TablaOrdenes";
 import {
   getStatusInfo,
   getAvailableOrderStatuses,
@@ -260,163 +261,21 @@ export default function OrdenesPage() {
         </p>
       )}
 
-      <section className="panel">
-        <div className="panel-header">
-          <h2>Pedidos de clientes</h2>
-          <span className="panel-meta tabular">
-            {filtered.length} de {orders.length}
-          </span>
-        </div>
-
-        <div className="toolbar">
-          <div className="search-box">
-            <Search size={15} />
-            <input
-              type="search"
-              placeholder="Buscar por # orden, cliente o correo..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar órdenes"
-            />
-          </div>
-          <div className="segmented-control" role="tablist" aria-label="Filtrar estado">
-            <button
-              type="button"
-              className={`segmented-btn ${statusFilter === "all" ? "is-active" : ""}`}
-              onClick={() => setStatusFilter("all")}
-            >
-              Todos
-            </button>
-            {ORDER_STATUSES.map((st) => (
-              <button
-                key={st.value}
-                type="button"
-                className={`segmented-btn ${statusFilter === st.value ? "is-active" : ""}`}
-                onClick={() => setStatusFilter(st.value)}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <div style={{ paddingTop: 16 }}>
-            <div className="skeleton-row" />
-            <div className="skeleton-row" />
-            <div className="skeleton-row" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="empty-state">
-            <p className="muted">
-              {orders.length === 0
-                ? "No hay órdenes registradas en la tienda todavía."
-                : "Ninguna orden coincide con los filtros seleccionados."}
-            </p>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Orden</th>
-                  <th>Cliente</th>
-                  <th>Fecha</th>
-                  <th>Estado actual</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((order) => {
-                  const statusMeta = getStatusInfo(order.status);
-                  const currentSelectValue = ORDER_STATUSES.some(
-                    (s) => s.value === order.status
-                  )
-                    ? order.status
-                    : "";
-                  return (
-                    <tr key={order.id}>
-                      <td className="mono tabular">
-                        #{order.orderNumber || order.id.slice(0, 8)}
-                      </td>
-                      <td>
-                        <div>{order.customerName || "Cliente"}</div>
-                        {order.customerEmail && (
-                          <div className="muted-sm">{order.customerEmail}</div>
-                        )}
-                      </td>
-                      <td className="tabular">{formatDate(order.createdAt)}</td>
-                      <td>
-                        <span className={`status-text status-${statusMeta.tone}`}>
-                          {statusMeta.label}
-                        </span>
-                      </td>
-                      <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                        {formatDop(order.totalDOP ?? order.total, order.totalDOPFormatted ?? order.totalFormatted)}
-                      </td>
-                      <td className="text-right">
-                        <div className="row-actions" style={{ justifyContent: "flex-end" }}>
-                          <select
-                            className="inline-select"
-                            aria-label={`Estado de orden ${order.orderNumber || order.id}`}
-                            value={currentSelectValue}
-                            disabled={busyId === order.id}
-                            onChange={(e) => {
-                              const next = e.target.value as OrderStatus;
-                              if (next) void handleStatusChange(order, next);
-                            }}
-                          >
-                            {!currentSelectValue && (
-                              <option value="" disabled>
-                                Cambiar estado...
-                              </option>
-                            )}
-                            {getAvailableOrderStatuses(order).map((status) => {
-                              const st = ORDER_STATUSES.find((item) => item.value === status)!;
-                              return (
-                                <option key={st.value} value={st.value}>
-                                  {st.label}
-                                </option>
-                              );
-                            })}
-                          </select>
-                          <button
-                            type="button"
-                            className="button-secondary"
-                            onClick={() => setSelectedOrder(order)}
-                          >
-                            <Eye size={14} />
-                            <span>Ver</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {ordersHasMore && (
-          <div style={{ display: "flex", justifyContent: "center", paddingTop: 16 }}>
-            <button
-              type="button"
-              className="button-secondary"
-              disabled={loadingMore || loading}
-              onClick={() => void loadMoreOrders()}
-            >
-              <RefreshCw size={14} />
-              <span>{loadingMore ? "Cargando..." : "Cargar más pedidos"}</span>
-            </button>
-          </div>
-        )}
-        {ordersHasMore && (
-          <p className="muted-sm" style={{ textAlign: "center", marginTop: 8 }}>
-            Los filtros y la búsqueda se aplican a los pedidos que ya se han cargado.
-          </p>
-        )}
-      </section>
+      <TablaOrdenes
+        orders={orders}
+        filtered={filtered}
+        loading={loading}
+        search={search}
+        onSearchChange={setSearch}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        busyId={busyId}
+        onStatusChange={handleStatusChange}
+        onSelectOrder={setSelectedOrder}
+        ordersHasMore={ordersHasMore}
+        loadingMore={loadingMore}
+        onLoadMore={() => void loadMoreOrders()}
+      />
 
       {selectedOrder && selectedDelivery && (
         <div
