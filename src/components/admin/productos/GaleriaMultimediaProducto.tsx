@@ -38,7 +38,7 @@ export function GaleriaMultimediaProducto({ productName, existingImages, newPhot
                             type="button"
                             className="button-secondary"
                             disabled={saving}
-                            onClick={restoreEditExistingImages}
+                            onClick={onRestore}
                           >
                             <RotateCcw size={14} />
                             <span>Restaurar actuales</span>
