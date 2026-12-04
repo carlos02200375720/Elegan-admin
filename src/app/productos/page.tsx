@@ -482,7 +482,7 @@ export default function ProductosPage() {
           allowCashOnDelivery={allowCashOnDelivery} setAllowCashOnDelivery={setAllowCashOnDelivery}
           publication={publication} setPublication={setPublication}
           photos={photos} photoPreviews={photoPreviews}
-          selectPhotos={selectPhotos} removePhotoAt={removePhotoAt}
+          selectPhotos={selectPhotos} removePhotoAt={removePhotoAt} onClearPhotos={() => setPhotos([])}
           formatFileSize={formatFileSize}
           video={video} videoPreviewUrl={videoPreviewUrl}
           selectVideo={selectVideo} clearVideo={clearVideo}
