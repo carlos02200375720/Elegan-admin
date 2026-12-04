@@ -131,8 +131,6 @@ function formatPaymentStatus(status?: string): string {
     case "proof_rejected":
     case "rejected":
       return "Comprobante rechazado";
-    case "rejected":
-      return "Rechazado";
     case "pending":
       return "Pendiente";
     case "paid":
