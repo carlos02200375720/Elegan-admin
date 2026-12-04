@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ChangeEvent, RefObject } from "react";
 import { ImagePlus, RotateCcw, X } from "lucide-react";
 import { SafeImage } from "@/components/SafeImage";
 
@@ -13,7 +13,7 @@ type Props = {
   saving: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onRestore: () => void;
-  onAdd: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onAdd: (event: ChangeEvent<HTMLInputElement>) => void;
   onRemoveExisting: (index: number) => void;
   onRemoveNew: (index: number) => void;
   formatFileSize: (bytes: number) => string;
