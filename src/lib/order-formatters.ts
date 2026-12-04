@@ -1,7 +1,7 @@
 import { ORDER_STATUSES } from "@/lib/admin-api";
 import type { Order, OrderItem, OrderStatus } from "@/lib/admin-api";
 
-function getStatusInfo(status: string) {
+export function getStatusInfo(status: string) {
   const known = ORDER_STATUSES.find((item) => item.value === status);
   if (known) return known;
 
@@ -19,7 +19,7 @@ function getStatusInfo(status: string) {
   };
 }
 
-function getAvailableOrderStatuses(order: Order): OrderStatus[] {
+export function getAvailableOrderStatuses(order: Order): OrderStatus[] {
   const allowed: Record<string, OrderStatus[]> = {
     pendiente_confirmacion: ["confirmado", "cancelado"],
     pendiente_pago: ["cancelado"],
@@ -38,7 +38,7 @@ function getAvailableOrderStatuses(order: Order): OrderStatus[] {
   return allowed[order.status] ?? [];
 }
 
-function formatDop(raw?: string | number | null, formatted?: string): string {
+export function formatDop(raw?: string | number | null, formatted?: string): string {
   const source = raw !== undefined && raw !== null && raw !== "" ? raw : formatted;
   if (source === undefined || source === null || source === "") return "—";
 
@@ -59,7 +59,7 @@ function formatDop(raw?: string | number | null, formatted?: string): string {
   return "$" + integer.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-function formatDate(raw?: string): string {
+export function formatDate(raw?: string): string {
   if (!raw) return "—";
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
@@ -70,7 +70,7 @@ function formatDate(raw?: string): string {
   });
 }
 
-function formatDateTime(raw?: string): string {
+export function formatDateTime(raw?: string): string {
   if (!raw) return "—";
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
@@ -83,14 +83,14 @@ function formatDateTime(raw?: string): string {
   });
 }
 
-function formatPaymentMethod(method?: string): string {
+export function formatPaymentMethod(method?: string): string {
   if (!method) return "";
   if (method === "bank_transfer") return "Transferencia bancaria";
   if (method === "cash_on_delivery") return "Pago contra entrega";
   return method;
 }
 
-function formatPaymentStatus(status?: string): string {
+export function formatPaymentStatus(status?: string): string {
   if (!status) return "";
   switch (status) {
     case "verified":
@@ -116,7 +116,7 @@ function formatPaymentStatus(status?: string): string {
   }
 }
 
-function getOrderItems(order: Order): OrderItem[] {
+export function getOrderItems(order: Order): OrderItem[] {
   if (Array.isArray(order.items)) return order.items;
   const record = order as Record<string, unknown>;
   for (const key of ["orderItems", "order_items", "lineItems", "line_items", "products"]) {
