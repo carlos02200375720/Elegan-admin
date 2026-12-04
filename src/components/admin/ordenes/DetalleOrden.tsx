@@ -29,7 +29,6 @@ export function DetalleOrden({ selectedOrder, selectedDelivery, selectedItems, s
                       </div>
           
                       <div className="order-detail-box">
-        <div className="order-detail-box">
           <DatosEntregaOrden delivery={selectedDelivery} copied={copiedDelivery} onCopy={onCopyDelivery} />
           <section className="order-detail-section">
             <div className="order-detail-section-head"><h3 className="order-detail-section-title">Resumen y pago</h3></div>
