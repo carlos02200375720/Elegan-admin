@@ -61,12 +61,19 @@ export default function PerfilPage() {
     setError("");
     setNotice("");
     try {
-      const payload: AdminProfileUpdate = {};
-      if (name.trim()) payload.name = name.trim();
-      if (email.trim()) payload.email = email.trim();
-      if (phone.trim()) payload.phone = phone.trim();
-      if (address.trim()) payload.address = address.trim();
-      if (city.trim()) payload.city = city.trim();
+      const cleanName = name.trim();
+      const cleanEmail = email.trim();
+      if (!cleanName || !cleanEmail) {
+        throw new Error("El nombre y el correo electrónico son obligatorios.");
+      }
+      const payload: AdminProfileUpdate = {
+        name: cleanName,
+        email: cleanEmail,
+        // Los campos opcionales se envían incluso vacíos para permitir borrarlos.
+        phone: phone.trim(),
+        address: address.trim(),
+        city: city.trim(),
+      };
 
       const updated = await updateAdminProfile(payload, token, handleUnauthorized);
       setProfile(updated);
@@ -131,7 +138,8 @@ export default function PerfilPage() {
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  maxLength={120}
+                  maxLength={100}
+                  required
                   placeholder="Nombre completo"
                 />
               </label>
@@ -142,6 +150,7 @@ export default function PerfilPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   maxLength={160}
+                  required
                   placeholder="correo@ejemplo.com"
                 />
               </label>
@@ -151,7 +160,7 @@ export default function PerfilPage() {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  maxLength={30}
+                  maxLength={40}
                   placeholder="8090000000"
                 />
               </label>
@@ -169,7 +178,7 @@ export default function PerfilPage() {
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  maxLength={250}
+                  maxLength={300}
                   placeholder="Dirección comercial o de contacto"
                 />
               </label>
