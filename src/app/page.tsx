@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { useAdminAuth } from "@/components/AdminAuthProvider";
 import {
   Announcement,
+  BestSellingProduct,
   CartSummary,
   BestSellersSummary,
   getBestSellersSummary,
@@ -24,7 +25,30 @@ import {
 } from "@/lib/admin-api";
 import { subscribeRealtime } from "@/lib/realtime-events";
 import { formatCurrencyDOP } from "@/lib/currency";
+import { extractOrderItemDetails, isSafeMediaUrl } from "@/lib/order-item-details";
 import { ActiveUsersCard } from "@/components/ActiveUsersCard";
+import { SafeImage } from "@/components/SafeImage";
+
+function normalizeProductLookupKey(value?: string): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function pickFirstSafeImage(candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    if (isSafeMediaUrl(candidate)) {
+      return candidate!.trim();
+    }
+  }
+  return "";
+}
+
+function getCatalogProductImage(product?: Product): string {
+  if (!product) return "";
+  return pickFirstSafeImage([
+    product.imageUrl,
+    ...(Array.isArray(product.images) ? product.images : []),
+  ]);
+}
 
 function getOrderStatusMeta(status: string) {
   const found = ORDER_STATUSES.find((item) => item.value === status);
@@ -139,10 +163,65 @@ export default function HomePage() {
     (o) => o.status !== "entregado" && o.status !== "cancelado"
   ).length;
 
+  const productImagesLookup = useMemo(() => {
+    const byId = new Map<string, string>();
+    const byName = new Map<string, string>();
+
+    for (const product of products) {
+      const imageUrl = getCatalogProductImage(product);
+      if (!imageUrl) continue;
+      const idKey = product.id.trim();
+      const nameKey = normalizeProductLookupKey(product.name);
+      if (idKey && !byId.has(idKey)) byId.set(idKey, imageUrl);
+      if (nameKey && !byName.has(nameKey)) byName.set(nameKey, imageUrl);
+    }
+
+    for (const order of orders) {
+      if (!Array.isArray(order.items)) continue;
+      for (const rawItem of order.items) {
+        const extracted = extractOrderItemDetails(rawItem);
+        if (!extracted.imageUrl) continue;
+        const idKey = extracted.productId.trim();
+        const nameKey = normalizeProductLookupKey(extracted.title);
+        if (idKey && !byId.has(idKey)) byId.set(idKey, extracted.imageUrl);
+        if (nameKey && !byName.has(nameKey)) byName.set(nameKey, extracted.imageUrl);
+      }
+    }
+
+    return { byId, byName };
+  }, [products, orders]);
+
+  const resolveBestSellerImage = useCallback(
+    (product: BestSellingProduct): string => {
+      const directImage = pickFirstSafeImage([
+        product.imageUrl,
+        product.image_url,
+        product.thumbnailUrl,
+        product.thumbnail,
+        ...(Array.isArray(product.images) ? product.images : []),
+      ]);
+      if (directImage) return directImage;
+
+      const idKey = (product.productId ?? "").trim();
+      if (idKey) {
+        const matchedById = productImagesLookup.byId.get(idKey);
+        if (matchedById) return matchedById;
+      }
+
+      const nameKey = normalizeProductLookupKey(product.name);
+      if (nameKey) {
+        const matchedByName = productImagesLookup.byName.get(nameKey);
+        if (matchedByName) return matchedByName;
+      }
+
+      return "";
+    },
+    [productImagesLookup]
+  );
+
   return (
     <AdminShell
       title="Resumen"
-      subtitle="Vista general del catálogo, campañas, pedidos y atención al cliente conectados a la API administrativa."
       actions={
         <button
           type="button"
@@ -161,7 +240,7 @@ export default function HomePage() {
         </p>
       )}
 
-      <ActiveUsersCard />
+      <ActiveUsersCard orders={orders} threads={threads} />
 
       <section className="kpi-grid" aria-label="Conteos actuales">
         <Link href="/productos" className="kpi-card">
@@ -285,21 +364,27 @@ export default function HomePage() {
               {bestSellers.unitsSold.toLocaleString("es-DO")} unidades vendidas · {bestSellers.ordersCount.toLocaleString("es-DO")} pedidos válidos · {formatCurrencyDOP(bestSellers.productValue)} en productos
             </div>
             <div className="data-list">
-              {bestSellers.topProducts.map((product, index) => (
-                <div className="data-row" key={product.productId || product.name}>
-                  <div className="row-info">
-                    <h3 className="row-title">{index + 1}. {product.name}</h3>
-                    <div className="row-meta">
-                      <span>{product.unitsSold.toLocaleString("es-DO")} unidades</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{product.ordersCount.toLocaleString("es-DO")} pedidos</span>
+              {bestSellers.topProducts.map((product, index) => {
+                const productImageUrl = resolveBestSellerImage(product);
+                return (
+                  <div className="data-row" key={product.productId || product.name}>
+                    <div className="row-main">
+                      <SafeImage src={productImageUrl} alt={product.name} />
+                      <div className="row-info">
+                        <h3 className="row-title">{index + 1}. {product.name}</h3>
+                        <div className="row-meta">
+                          <span>{product.unitsSold.toLocaleString("es-DO")} unidades</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{product.ordersCount.toLocaleString("es-DO")} pedidos</span>
+                        </div>
+                      </div>
                     </div>
+                    <span className="tabular" style={{ fontWeight: 600 }}>
+                      {formatCurrencyDOP(product.productValue)}
+                    </span>
                   </div>
-                  <span className="tabular" style={{ fontWeight: 600 }}>
-                    {formatCurrencyDOP(product.productValue)}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}

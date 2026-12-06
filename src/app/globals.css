@@ -1885,3 +1885,194 @@ select:disabled {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Active Users Comparison Chart (scoped to ActiveUsersCard) */
+.presence-chart-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 14px;
+}
+
+.presence-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.presence-chart-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--foreground);
+}
+
+.presence-chart-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.presence-chart-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.presence-chart-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.presence-month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.presence-day-select,
+.presence-month-select,
+.presence-year-select {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+
+.presence-day-select.is-active,
+.presence-month-select.is-active,
+.presence-year-select.is-active {
+  border-color: var(--foreground);
+  font-weight: 600;
+}
+
+.presence-chart-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.presence-metric-box {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.presence-metric-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.presence-metric-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+
+.presence-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.presence-metric-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.presence-chart-canvas {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 12px 12px 10px;
+}
+
+.presence-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.presence-chart-tooltip {
+  position: absolute;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  display: grid;
+  gap: 4px;
+  min-width: 196px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  font-size: 12px;
+}
+
+.presence-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.presence-tooltip-date {
+  flex: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.presence-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.presence-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.presence-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  flex-shrink: 0;
+}
+
+.presence-legend-swatch.is-current {
+  border-top: 2.5px solid var(--info);
+}
+
+.presence-legend-swatch.is-previous {
+  border-top: 2px dashed #98a2b3;
+}
+
+.presence-legend-note {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .presence-chart-metrics {
+    grid-template-columns: 1fr;
+  }
+}
