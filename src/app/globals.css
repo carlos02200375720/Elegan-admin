@@ -192,8 +192,9 @@ textarea:focus-visible {
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: contain;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  background: #0f2342;
+  color: #ffffff;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
   padding: 20px 16px;
 }
 
@@ -211,6 +212,7 @@ textarea:focus-visible {
   letter-spacing: -0.02em;
   text-decoration: none;
   white-space: nowrap;
+  color: #ffffff;
 }
 
 .sidebar-nav {
@@ -226,7 +228,7 @@ textarea:focus-visible {
   padding-right: 4px;
   margin-right: -4px;
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
 .nav-link {
@@ -236,7 +238,7 @@ textarea:focus-visible {
   min-height: 40px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
-  color: var(--muted);
+  color: rgba(226, 234, 245, 0.8);
   text-decoration: none;
   font-weight: 500;
   white-space: nowrap;
@@ -245,14 +247,15 @@ textarea:focus-visible {
 }
 
 .nav-link:hover {
-  background: var(--surface-subtle);
-  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .nav-link.is-active {
-  background: var(--accent);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 .sidebar-footer {
@@ -260,7 +263,7 @@ textarea:focus-visible {
   display: grid;
   gap: 12px;
   padding-top: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .admin-identity {
@@ -272,6 +275,7 @@ textarea:focus-visible {
 .admin-name {
   font-size: 13px;
   font-weight: 600;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -279,7 +283,7 @@ textarea:focus-visible {
 
 .admin-email {
   font-size: 12px;
-  color: var(--muted);
+  color: rgba(226, 234, 245, 0.72);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -288,6 +292,24 @@ textarea:focus-visible {
 .button-logout {
   width: 100%;
   justify-content: center;
+}
+
+.sidebar .button-secondary,
+.sidebar .icon-button {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.sidebar .button-secondary:hover:not(:disabled),
+.sidebar .icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.sidebar a:focus-visible,
+.sidebar button:focus-visible {
+  outline-color: #ffffff;
 }
 
 .workspace-main {
@@ -316,8 +338,9 @@ textarea:focus-visible {
   height: 50px;
   min-height: 50px;
   padding: 0 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: #0f2342;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .topbar-left {
@@ -339,7 +362,7 @@ textarea:focus-visible {
   gap: 5px;
   font-size: 11px;
   line-height: 1.1;
-  color: var(--muted);
+  color: rgba(226, 234, 245, 0.74);
 }
 
 .topbar-heading h1 {
@@ -348,6 +371,7 @@ textarea:focus-visible {
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.015em;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -368,11 +392,38 @@ textarea:focus-visible {
   font-size: 12px;
 }
 
+.topbar .button-primary {
+  background: #ffffff;
+  color: #0f2342;
+}
+
+.topbar .button-primary:hover:not(:disabled) {
+  background: #e6edf7;
+}
+
+.topbar .button-secondary,
+.topbar .icon-button {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.topbar .button-secondary:hover:not(:disabled),
+.topbar .icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
 .topbar .icon-button {
   min-height: 32px;
   height: 32px;
   min-width: 32px;
   padding: 0 6px;
+}
+
+.topbar a:focus-visible,
+.topbar button:focus-visible {
+  outline-color: #ffffff;
 }
 
 .workspace-content {
